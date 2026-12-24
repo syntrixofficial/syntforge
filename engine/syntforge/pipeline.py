@@ -188,7 +188,8 @@ def bill_of_materials(circuit: Circuit, spec: DeviceSpec, case: Case | None) -> 
             extra(4, "8 mm adhesive foot", "Recesses on the base")
     if spec.power is PowerSource.LIPO_USB_C and spec.battery_mah:
         extra(1, f"Li-Po cell {CELLS[spec.battery_mah][0]}, {spec.battery_mah} mAh",
-              "With protection circuit and JST-PH plug. Check polarity: pin 1 is positive")  # fmt: skip
+              "With protection circuit, 10k NTC sensor (B 3435 K) and 3-pin JST-PH plug: 1 positive, 2 sensor, 3 negative. "
+              "For a 2-wire cell, add a Semitec 103AT-2 between pins 2 and 3 and tape it to the cell")  # fmt: skip
     return rows
 
 
@@ -264,8 +265,14 @@ def assembly_markdown(spec: DeviceSpec, case: Case | None) -> str:
         steps.append("Connect an ISP programmer to the 6-pin header and run `make fuses flash` in `firmware/avr`. Readings appear on the UART "
                      "header at 38400 baud.")  # fmt: skip
     if spec.power is PowerSource.LIPO_USB_C:
-        steps.append("**Check the battery plug with a multimeter before connecting it.** Pin 1 must be positive. JST-PH wiring is not "
-                     "standardised between suppliers, and a reversed cell can catch fire. Use a cell with a built-in protection circuit.")  # fmt: skip
+        steps.append(
+            "**Check the battery plug with a multimeter before connecting it.** Pin 1 must be positive, pin 2 is the 10k temperature "
+            "sensor, pin 3 negative. JST-PH wiring is not standardised between suppliers, and a reversed cell can catch fire. Use a "
+            "cell with a built-in protection circuit. If the cell has only two wires, connect a Semitec 103AT-2 sensor between pins 2 "
+            "and 3 and tape it flat to the cell."
+        )
+        steps.append("Test the charging cut-off once: while the cell charges, warm only the sensor. The USB input current must drop by about "
+                     "200 mA before the sensor reaches 45 C, and must stay down with the sensor unplugged.")  # fmt: skip
     if spec.outputs:
         steps.append("Loads: supply plus on terminal 1, load minus on terminal 2, supply ground on terminal 3. Low-voltage DC only. "
                      "**Fit a fuse in each load supply wire**, sized for the load ("

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import Counter
 
 from ..spec import AnalogInput, Connectivity, DeviceSpec, LoadOutput, Mcu, PowerSource, SensorKind
-from .catalog import ATMEGA328P, ESP32_C3, SENSORS, McuPart, SensorPart, e24_at_least, fmt_ohms
+from .catalog import ATMEGA328P, BQ21040, ESP32_C3, SENSORS, McuPart, SensorPart, e24_at_least, fmt_ohms
 from .ir import Circuit, Component, SynthesisError
 
 FP_R = "Resistor_SMD:R_0603_1608Metric"
@@ -154,14 +154,16 @@ class Synthesizer:
     def charger(self) -> None:
         assert self.spec.battery_mah
         self.ckt.blocks["battery"] = "Battery charger and power path"
-        prog = 5100.0  # 1000 V / R -> 196 mA, chosen for SOT-23-5 dissipation in a closed box
-        self.ckt.facts |= {"charge_ma": 1e6 / prog, "battery_mah": self.spec.battery_mah}
+        prog = 2700.0  # 540 A ohm / R -> 200 mA, gentle on the cell and cool in a closed box
+        self.ckt.facts |= {"charge_ma": BQ21040.iset_a_ohm[1] / prog * 1000, "battery_mah": self.spec.battery_mah}
         chg = self.add(
-            "U", "Battery_Management:MCP73831-2-OT", "MCP73831-2", "Package_TO_SOT_SMD:SOT-23-5",
-            {"4": "VBUS", "2": "GND", "3": "VBAT", "5": "CHG_PROG", "1": "CHG_STAT"}, "battery",
-            mpn="MCP73831T-2ACI/OT", height=1.45, desc="Single-cell Li-ion charger, 4.2 V", tags=("heat", "charger"),
+            "U", "Battery_Management:BQ21040DBV", "BQ21040", "Package_TO_SOT_SMD:SOT-23-6",
+            {"6": "VBUS", "5": "GND", "2": "VBAT", "4": "CHG_PROG", "3": "CHG_STAT", "1": "CHG_TEMP"}, "battery",
+            mpn="BQ21040DBVR", height=1.45, desc="Single-cell Li-ion charger, 4.2 V, stops when the cell is too hot or cold",
+            tags=("heat", "charger"),
         )  # fmt: skip
         self.res(prog, "CHG_PROG", "GND", "battery", "1% 0603, sets charge current")
+        self.res(237_000, "CHG_TEMP", "GND", "battery", "1% 0603, blocks charging without a cell sensor")
         self.cap("4.7uF", "VBUS", "battery", bulk=True, desc="X5R 16 V 0805").anchor = chg
         self.cap("4.7uF", "VBAT", "battery", bulk=True).anchor = chg
         self.add(
@@ -170,9 +172,9 @@ class Synthesizer:
         )  # fmt: skip
         self.res(1500, "VBUS", "CHG_LED", "battery")
         self.add(
-            "J", "Connector_Generic:Conn_01x02", "Li-Po 3.7V", "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical",
-            {"1": "VBAT", "2": "GND"}, "battery", mpn="B2B-PH-K-S", height=8.0,
-            desc="Battery connector, pin 1 positive", tags=("battery",),
+            "J", "Connector_Generic:Conn_01x03", "Li-Po 3.7V", "Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical",
+            {"1": "VBAT", "2": "CHG_TEMP", "3": "GND"}, "battery", mpn="B3B-PH-K-S", height=8.0,
+            desc="Battery connector: 1 positive, 2 cell sensor, 3 negative", tags=("battery",),
         )  # fmt: skip
         self.add(
             "D", "Device:D_Schottky", "B5819W", "Diode_SMD:D_SOD-123", {"2": "VBUS", "1": "VSYS"}, "battery",
