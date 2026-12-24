@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import {
-  AuditEntry, DeviceSpec, Interpretation, PackageFile, Project, ProjectRow, Review, Revision, Role, SessionInfo, SignupRequest, Team, Usage,
+  AuditEntry, EXAMPLE, ExampleRow, DeviceSpec, Interpretation, PackageFile, Project, ProjectRow, Review, Revision, Role, SessionInfo, SignupRequest, Team, Usage,
 } from './models';
 
 export class ApiError extends Error {
@@ -11,6 +11,9 @@ export class ApiError extends Error {
 
 /** Where the server answers, when the page hosting the app is not at its root. */
 const BASE = document.querySelector<HTMLElement>('app-root')?.dataset['base'] ?? '';
+
+/** Examples are public files of the app; everything else belongs to someone. */
+const place = (id: string) => (id.startsWith(EXAMPLE) ? `/examples/${id.slice(EXAMPLE.length)}` : `/revisions/${id}`);
 
 /** The whole server surface the app uses. The demo build swaps in recorded data. */
 @Injectable({ providedIn: 'root' })
@@ -51,19 +54,25 @@ export class Api {
   logout = () => this.json('POST', '/auth/logout', {});
 
   projects = () => this.json<ProjectRow[]>('GET', '/projects');
-  project = (id: string) => this.json<Project>('GET', `/projects/${id}`);
+  examples = () => this.json<ExampleRow[]>('GET', '/examples');
+  picture = (id: string): string => `${BASE}/api${place(id)}/picture.jpg`;
+  project = async (id: string): Promise<Project> => {
+    if (!id.startsWith(EXAMPLE)) return this.json<Project>('GET', `/projects/${id}`);
+    const e = await this.json<Revision & { brief: string }>('GET', place(id));
+    return { id, name: e.spec.name, brief: e.brief, revisions: [e] };
+  };
   createProject = (name: string, brief: string) => this.json<{ id: string }>('POST', '/projects', { name, brief });
   interpret = (brief: string) => this.json<Interpretation>('POST', '/interpret', { brief });
   createRevision = (project: string, spec: DeviceSpec, feature_request: string) =>
     this.json<{ id: string; number: number }>('POST', `/projects/${project}/revisions`, { spec, feature_request });
-  revision = (id: string) => this.json<Revision>('GET', `/revisions/${id}`);
+  revision = (id: string) => this.json<Revision>('GET', place(id));
   approve = (id: string, note: string) => this.json('POST', `/revisions/${id}/approve`, { note });
   review = (id: string) => this.json<Review>('POST', `/revisions/${id}/review`, {});
-  files = (id: string) => this.json<PackageFile[]>('GET', `/revisions/${id}/files`);
+  files = (id: string) => this.json<PackageFile[]>('GET', `${place(id)}/files`);
   async file(id: string, path: string): Promise<Blob> {
-    return (await this.request('GET', `/revisions/${id}/files/${path.split('/').map(encodeURIComponent).join('/')}`)).blob();
+    return (await this.request('GET', `${place(id)}/files/${path.split('/').map(encodeURIComponent).join('/')}`)).blob();
   }
-  packageUrl = (id: string): string | null => `${BASE}/api/revisions/${id}/package.zip`;
+  packageUrl = (id: string): string | null => `${BASE}/api${place(id)}/package.zip`;
 
   usage = () => this.json<Usage>('GET', '/usage');
   team = () => this.json<Team>('GET', '/team');

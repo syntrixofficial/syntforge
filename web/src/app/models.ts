@@ -92,6 +92,9 @@ export interface Revision extends RevisionRow {
 }
 
 export interface ProjectRow { id: string; name: string; brief: string; created_at: string; latest: RevisionRow | null }
+/** Examples look like designs, with ids that start with this. */
+export const EXAMPLE = 'example-';
+export interface ExampleRow { id: string; name: string; brief: string; board_mm: [number, number]; latest: RevisionRow }
 export interface Project { id: string; name: string; brief: string; revisions: RevisionRow[] }
 export type AccountStatus = 'guest' | 'pending' | 'approved' | 'declined' | 'active';
 export interface Me { name: string; email: string; role: Role; organization: string; status: AccountStatus; ai: boolean }

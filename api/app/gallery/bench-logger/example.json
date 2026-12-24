@@ -1,0 +1,505 @@
+{
+ "brief": "A USB powered logger for the workbench. It measures temperature, humidity and motion, and reports over Wi-Fi.",
+ "spec": {
+  "schema_version": 1,
+  "name": "Bench Logger",
+  "summary": "USB powered bench logger for temperature, humidity and motion, reporting over Wi-Fi.",
+  "mcu": "esp32-c3",
+  "connectivity": "wifi-mqtt",
+  "power": "usb-c",
+  "battery_mah": null,
+  "sensors": [
+   "temp-humidity",
+   "motion"
+  ],
+  "analog_inputs": [],
+  "outputs": [],
+  "status_led": true,
+  "user_button": false,
+  "sample_interval_s": 60,
+  "min_battery_days": null,
+  "ambient_max_c": 40.0,
+  "enclosure": {
+   "process": "fdm",
+   "mount": "desk",
+   "wall_mm": 2.4,
+   "corner_radius_mm": 6.0,
+   "max_size_mm": null
+  }
+ },
+ "report": {
+  "verdict": "pass",
+  "summary": {
+   "parts": 28,
+   "nets": 19,
+   "controller": "ESP32-C3-WROOM-02",
+   "pins": {
+    "I2C_SDA": "IO6",
+    "I2C_SCL": "IO7",
+    "MOTION_INT": "IO4",
+    "STATUS_LED_N": "IO8",
+    "UART_TX": "IO21",
+    "UART_RX": "IO20"
+   },
+   "board_mm": [
+    55,
+    38
+   ],
+   "routing": [
+    "scale 1: 55 x 38 mm, 0 unrouted, 0 DRC errors"
+   ],
+   "case_mm": [
+    61.4,
+    44.4,
+    19.4
+   ],
+   "case_mass_g": 27,
+   "board_in_case": {
+    "x": 0,
+    "y": 38,
+    "z": 5.4
+   },
+   "lid_lift_z": 17.0
+  },
+  "timings_s": {
+   "circuit": 0.0,
+   "board": 20.0,
+   "enclosure": 13.4,
+   "firmware": 108.6
+  },
+  "checks": [
+   {
+    "id": "net-single",
+    "domain": "electrical",
+    "title": "No dangling nets",
+    "status": "pass",
+    "detail": "Every net joins at least two pins.",
+    "measured": "0 dangling",
+    "limit": "0",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "decoupling",
+    "domain": "electrical",
+    "title": "Every IC has its own decoupling capacitor",
+    "status": "pass",
+    "detail": "4 capacitors assigned to 3 ICs.",
+    "measured": "",
+    "limit": "",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "reg-current",
+    "domain": "electrical",
+    "title": "3.3 V supply covers peak demand with margin",
+    "status": "pass",
+    "detail": "AP2112K-3.3 supplies 600 mA. Peak demand is 337 mA; the rule asks for 20% headroom.",
+    "measured": "405 mA with margin",
+    "limit": "600 mA",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "reg-thermal",
+    "domain": "electrical",
+    "title": "Regulator junction temperature",
+    "status": "pass",
+    "detail": "Average 102 mA from 5.25 V, 187 C/W, 50 C air inside the case.",
+    "measured": "87 C",
+    "limit": "115 C",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "reg-input",
+    "domain": "electrical",
+    "title": "Regulator input voltage",
+    "status": "pass",
+    "detail": "Highest USB voltage against the absolute maximum rating.",
+    "measured": "5.25 V",
+    "limit": "6 V",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "usb-cc",
+    "domain": "electrical",
+    "title": "USB-C sink resistors on both CC pins",
+    "status": "pass",
+    "detail": "Two separate 5.1k resistors, so C-to-C cables supply 5 V in either orientation.",
+    "measured": "5.1k / 5.1k",
+    "limit": "5.1k each, 10%",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "usb-budget",
+    "domain": "electrical",
+    "title": "Average draw within a standard USB port",
+    "status": "pass",
+    "detail": "102 mA for the device.",
+    "measured": "102 mA",
+    "limit": "500 mA",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "input-fuse",
+    "domain": "electrical",
+    "title": "Input fuse carries the electronics when warm",
+    "status": "pass",
+    "detail": "F1 750mA feeds only the 3.3 V supply. Its hold current falls with temperature.",
+    "measured": "102 mA",
+    "limit": "590 mA at 50 C",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "i2c-address",
+    "domain": "electrical",
+    "title": "No I2C address conflicts",
+    "status": "pass",
+    "detail": "SHT40 0x44, LIS3DH 0x19",
+    "measured": "",
+    "limit": "",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "i2c-rise",
+    "domain": "electrical",
+    "title": "I2C rise time at 400 kHz",
+    "status": "pass",
+    "detail": "4.7k pull-ups into 50 pF (pin maximums plus 20 pF of track).",
+    "measured": "199 ns",
+    "limit": "300 ns",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "i2c-sink",
+    "domain": "electrical",
+    "title": "I2C pull-up current",
+    "status": "pass",
+    "detail": "Any device must be able to pull the line low.",
+    "measured": "0.6 mA",
+    "limit": "3 mA",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "sensor-supply",
+    "domain": "electrical",
+    "title": "Sensor supply voltages",
+    "status": "pass",
+    "detail": "All sensors are specified for 3.3 V operation.",
+    "measured": "",
+    "limit": "",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "led-led_a",
+    "domain": "electrical",
+    "title": "Indicator current through R10",
+    "status": "pass",
+    "detail": "Enough to see indoors, gentle on the battery.",
+    "measured": "1.3 mA",
+    "limit": "0.5 to 5 mA",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "pin-unique",
+    "domain": "electrical",
+    "title": "Each controller pin has one job",
+    "status": "pass",
+    "detail": "I2C_SDA on IO6, I2C_SCL on IO7, MOTION_INT on IO4, STATUS_LED_N on IO8, UART_TX on IO21, UART_RX on IO20",
+    "measured": "",
+    "limit": "",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "straps",
+    "domain": "electrical",
+    "title": "Boot strapping pins are safe",
+    "status": "pass",
+    "detail": "IO2, IO8 and IO9 are pulled high and no external signal can pull them low at reset.",
+    "measured": "",
+    "limit": "",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "erc",
+    "domain": "electrical",
+    "title": "KiCad electrical rules check",
+    "status": "pass",
+    "detail": "No errors or warnings.",
+    "measured": "0 errors, 0 warnings",
+    "limit": "0 errors",
+    "tool": "KiCad 9 ERC"
+   },
+   {
+    "id": "netlist",
+    "domain": "electrical",
+    "title": "Drawn schematic matches the intended circuit",
+    "status": "pass",
+    "detail": "KiCad's own netlist, read back from the drawing, has the same 19 nets and 99 pin connections.",
+    "measured": "0 differences",
+    "limit": "0",
+    "tool": "KiCad 9 netlist"
+   },
+   {
+    "id": "drc",
+    "domain": "board",
+    "title": "KiCad design rules check",
+    "status": "pass",
+    "detail": "Clearances, widths, holes, courtyards and copper keepouts are clean at 0.15 mm rules.",
+    "measured": "0 errors",
+    "limit": "0 errors",
+    "tool": "KiCad 9 DRC"
+   },
+   {
+    "id": "routed",
+    "domain": "board",
+    "title": "Every connection is routed",
+    "status": "pass",
+    "detail": "31 vias, 349 mm of track on two layers.",
+    "measured": "0 open",
+    "limit": "0",
+    "tool": "KiCad 9 DRC"
+   },
+   {
+    "id": "parity",
+    "domain": "board",
+    "title": "Board matches the schematic",
+    "status": "pass",
+    "detail": "Every footprint, value and pad net agrees.",
+    "measured": "0 differences",
+    "limit": "0",
+    "tool": "KiCad 9 DRC"
+   },
+   {
+    "id": "track-supply",
+    "domain": "board",
+    "title": "3.3 V track width",
+    "status": "pass",
+    "detail": "IPC-2221, 337 mA peak, 1 oz outer copper, 10 C rise.",
+    "measured": "0.25 mm",
+    "limit": "0.07 mm",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "climate-sht40",
+    "domain": "board",
+    "title": "SHT40 is away from heat sources",
+    "status": "pass",
+    "detail": "Nearest is ESP32-C3-WROOM-02. ",
+    "measured": "25 mm",
+    "limit": "15 mm",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "heights",
+    "domain": "board",
+    "title": "Component heights match their 3D models",
+    "status": "pass",
+    "detail": "26 of 28 parts have a model. Without one: SHT40, UART.",
+    "measured": "0 taller than listed",
+    "limit": "0",
+    "tool": "KiCad 9 3D models"
+   },
+   {
+    "id": "solid-base",
+    "domain": "enclosure",
+    "title": "Base is one closed solid",
+    "status": "pass",
+    "detail": "3772 triangles, 13.0 cm3, about 17 g in FDM, PETG.",
+    "measured": "1 body",
+    "limit": "1 watertight body",
+    "tool": "OpenSCAD and trimesh"
+   },
+   {
+    "id": "wall-base",
+    "domain": "enclosure",
+    "title": "Base wall thickness",
+    "status": "pass",
+    "detail": "6,000 rays cast through the part. 0.0% of the surface is thinner than the FDM, PETG minimum.",
+    "measured": "1.81 mm at 1st percentile",
+    "limit": "0.8 mm",
+    "tool": "trimesh ray casting"
+   },
+   {
+    "id": "solid-lid",
+    "domain": "enclosure",
+    "title": "Lid is one closed solid",
+    "status": "pass",
+    "detail": "4516 triangles, 7.9 cm3, about 10 g in FDM, PETG.",
+    "measured": "1 body",
+    "limit": "1 watertight body",
+    "tool": "OpenSCAD and trimesh"
+   },
+   {
+    "id": "wall-lid",
+    "domain": "enclosure",
+    "title": "Lid wall thickness",
+    "status": "pass",
+    "detail": "6,000 rays cast through the part. 0.0% of the surface is thinner than the FDM, PETG minimum.",
+    "measured": "1.40 mm at 1st percentile",
+    "limit": "0.8 mm",
+    "tool": "trimesh ray casting"
+   },
+   {
+    "id": "fit-lid",
+    "domain": "enclosure",
+    "title": "Base and lid do not collide when assembled",
+    "status": "pass",
+    "detail": "Boolean intersection of the closed assembly.",
+    "measured": "0.00 mm3",
+    "limit": "0.5 mm3",
+    "tool": "Manifold solid modeller"
+   },
+   {
+    "id": "fit-parts",
+    "domain": "enclosure",
+    "title": "Every component clears the case",
+    "status": "pass",
+    "detail": "28 parts modelled at full height and intersected with both halves.",
+    "measured": "1.4 mm least headroom",
+    "limit": "no overlap",
+    "tool": "Manifold solid modeller"
+   },
+   {
+    "id": "fit-board",
+    "domain": "enclosure",
+    "title": "Board drops into the base",
+    "status": "pass",
+    "detail": "55 x 38 mm board with 0.8 mm all round.",
+    "measured": "0.00 mm3 overlap",
+    "limit": "0.2 mm3",
+    "tool": "Manifold solid modeller"
+   },
+   {
+    "id": "access-usb",
+    "domain": "enclosure",
+    "title": "A USB-C plug can be fully inserted",
+    "status": "pass",
+    "detail": "The largest allowed overmould, 12.35 x 6.5 mm, swept from outside to the connector face.",
+    "measured": "0.00 mm3 blocked",
+    "limit": "0",
+    "tool": "Manifold solid modeller"
+   },
+   {
+    "id": "stack-clamp",
+    "domain": "enclosure",
+    "title": "Lid closes on the board",
+    "status": "pass",
+    "detail": "Below zero the lid posts touch the board before the seam closes. Above the limit the board rattles. Nominal 0.39 mm; contributors: standoff height 0.20, board thickness 0.16, lid post length 0.20, wall height 0.20. Worst case -0.37 to +1.15 mm. Expected yield 99.89%.",
+    "measured": "+0.01 to +0.77 mm",
+    "limit": "+0.00 to +1.17 mm",
+    "tool": "Root-sum-square, 3 sigma"
+   },
+   {
+    "id": "stack-lip",
+    "domain": "enclosure",
+    "title": "Lid lip fits inside the walls",
+    "status": "pass",
+    "detail": "Gap on each side. Below the limit the lid must be forced or sanded. Nominal 0.30 mm; contributors: base opening, per side 0.10, lid lip, per side 0.10. Worst case +0.10 to +0.50 mm. Expected yield 99.99%.",
+    "measured": "+0.16 to +0.44 mm",
+    "limit": "+0.05 to +0.60 mm",
+    "tool": "Root-sum-square, 3 sigma"
+   },
+   {
+    "id": "stack-screw",
+    "domain": "enclosure",
+    "title": "Screws pass through both holes",
+    "status": "pass",
+    "detail": "The lid can shift inside its lip gap, which adds to the radial screw clearance. Nominal 0.50 mm; contributors: base hole position 0.20, lid insert position 0.20. Worst case +0.10 to +0.90 mm. Expected yield 99.99%.",
+    "measured": "+0.22 to +0.78 mm",
+    "limit": "above 0.00 mm",
+    "tool": "Root-sum-square, 3 sigma"
+   },
+   {
+    "id": "stack-usb",
+    "domain": "enclosure",
+    "title": "USB-C plug lines up with its opening",
+    "status": "pass",
+    "detail": "Clearance around the largest plug overmould the USB-C specification allows. Nominal 0.55 mm; contributors: floor and standoff height 0.20, board thickness 0.16, connector on board 0.10, opening position 0.20. Worst case -0.11 to +1.21 mm. Expected yield 99.99%.",
+    "measured": "+0.21 to +0.89 mm",
+    "limit": "above 0.00 mm",
+    "tool": "Root-sum-square, 3 sigma"
+   },
+   {
+    "id": "screw-engagement",
+    "domain": "enclosure",
+    "title": "Screw engagement in the inserts",
+    "status": "pass",
+    "detail": "M2.5 x 10 screws from below, through the base and board, into 4 mm heat-set inserts.",
+    "measured": "4.0 mm",
+    "limit": "3 mm",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "bed",
+    "domain": "enclosure",
+    "title": "Parts fit the build volume",
+    "status": "pass",
+    "detail": "Typical FDM, PETG machine.",
+    "measured": "61 x 44 x 19 mm",
+    "limit": "220 x 220 x 250",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "bridges",
+    "domain": "enclosure",
+    "title": "Prints without supports",
+    "status": "pass",
+    "detail": "Largest flat overhang the printer has to bridge, with the lid printed upside down.",
+    "measured": "5.2 mm",
+    "limit": "20 mm",
+    "tool": "trimesh"
+   },
+   {
+    "id": "host-tests",
+    "domain": "firmware",
+    "title": "Driver and logic tests",
+    "status": "pass",
+    "detail": "The shipped drivers run against simulated sensors, including the Bosch and Sensirion datasheet examples, bad checksums and missing devices.",
+    "measured": "28 checks, 0 failures",
+    "limit": "0 failures",
+    "tool": "g++ with address and undefined-behaviour sanitizers"
+   },
+   {
+    "id": "static",
+    "domain": "firmware",
+    "title": "Static analysis",
+    "status": "pass",
+    "detail": "No defects, portability or performance findings.",
+    "measured": "0 findings",
+    "limit": "0",
+    "tool": "cppcheck"
+   },
+   {
+    "id": "build",
+    "domain": "firmware",
+    "title": "Firmware builds without warnings",
+    "status": "pass",
+    "detail": "ESP32-C3, ESP-IDF v5.5.1, all warnings in application code are errors.",
+    "measured": "0 warnings",
+    "limit": "0 warnings",
+    "tool": "ESP-IDF"
+   },
+   {
+    "id": "flash",
+    "domain": "firmware",
+    "title": "Program memory",
+    "status": "pass",
+    "detail": "Against the application partition, with 10% kept free.",
+    "measured": "934 KB",
+    "limit": "1350 KB",
+    "tool": "ESP-IDF"
+   },
+   {
+    "id": "simulation",
+    "domain": "firmware",
+    "title": "Binary boots in emulation",
+    "status": "pass",
+    "detail": "The delivered binary starts and reports without crashing. The emulator has no I2C sensors, so readings come back as null, which is the intended fault handling: {\"seq\":1,\"temperature_c\":null,\"humidity_pct\":null,\"accel_x_mg\":null,\"accel_y_mg\":null,\"accel_z_mg\":null,\"moved\":null}",
+    "measured": "2 console messages",
+    "limit": "2 or more, no crash",
+    "tool": "Espressif QEMU"
+   }
+  ]
+ },
+ "review": null,
+ "date": "2026-12-24"
+}

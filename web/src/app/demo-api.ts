@@ -23,6 +23,7 @@ export class DemoApi extends Api {
     me: this.data.me,
     site: { operator: '', guests: false, sign_up: false, approval: false, guest_daily_ai_usd: 0, guest_daily_builds: 0, daily_ai_usd: 0 },
   });
+  override examples = async () => [];
   override projects = async () => this.data.designs.map((d) => d.project);
   override project = async (id: string): Promise<Project> => {
     const d = this.design(id);

@@ -3,7 +3,6 @@ from __future__ import annotations
 import io
 import json
 import logging
-import mimetypes
 import uuid
 import zipfile
 from collections.abc import Iterator
@@ -12,7 +11,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import StreamingResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -26,6 +24,7 @@ from syntforge.spec import DeviceSpec
 from . import launcher, mail, storage
 from .config import settings
 from .db import transaction, use_org
+from .files import file_response, stream
 from .models import (
     AIHold,
     AuditEntry,
@@ -595,12 +594,6 @@ def get_revision(revision_id: uuid.UUID, a: Viewer) -> dict[str, Any]:
     return answer
 
 
-def _stream(data: bytes, media_type: str, headers: dict[str, str]) -> StreamingResponse:
-    """Serverless hosts cap a plain response at a few megabytes, but not a streamed one."""
-    view, size = memoryview(data), 256 * 1024
-    return StreamingResponse((bytes(view[i : i + size]) for i in range(0, len(data), size)), media_type=media_type, headers=headers)
-
-
 def _package(revision_id: uuid.UUID, a: Actor) -> tuple[Revision, bytes]:
     with transaction(a.org_id) as s:
         r = _revision(s, revision_id)
@@ -617,16 +610,7 @@ def list_files(revision_id: uuid.UUID, a: Viewer) -> list[dict[str, Any]]:
 
 @api.get("/revisions/{revision_id}/files/{path:path}")
 def get_file(revision_id: uuid.UUID, path: str, a: Viewer) -> Response:
-    data = storage.member(_package(revision_id, a)[1], path)
-    if data is None:
-        raise HTTPException(404, "There is no such file in this package.")
-    kind = {".glb": "model/gltf-binary", ".stl": "model/stl"}.get(path[-4:]) or mimetypes.guess_type(path)[0] or "text/plain; charset=utf-8"
-    # Generated SVG is shown through <img>; the sandbox keeps it inert if someone opens it directly.
-    headers = {
-        "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
-        "cache-control": "private, max-age=3600",
-    }
-    return _stream(data, kind, headers)
+    return file_response(_package(revision_id, a)[1], path, "private, max-age=3600")
 
 
 @api.get("/revisions/{revision_id}/package.zip")
@@ -643,7 +627,7 @@ def download(revision_id: uuid.UUID, a: Viewer) -> Response:
     with transaction(a.org_id) as s:
         audit(s, a, "package.downloaded", str(revision_id), approved=approved)
     name = f"{root}-r{r.number}-{'released' if approved else 'draft'}.zip"
-    return _stream(buffer.getvalue(), "application/zip", {"content-disposition": f'attachment; filename="{name}"'})
+    return stream(buffer.getvalue(), "application/zip", {"content-disposition": f'attachment; filename="{name}"'})
 
 
 def _needs_account(a: Actor, why: str) -> None:

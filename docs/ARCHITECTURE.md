@@ -53,3 +53,11 @@ large, so EC2 capacity with a warm image cache starts builds faster than Fargate
 - **Own router.** Freerouting left nets open on dense boards and differed between runs. `sfroute` routes every example and test design at the first
   board size, and gives the same result every time. KiCad's DRC judges it.
 - **OpenSCAD 2021.01** is the version Ubuntu ships. STEP is exported for the board only; the case comes as `.scad` and STL.
+
+## Example designs
+
+`api/app/gallery/` holds finished designs that anyone may open without an account. They are files that ship with the app, separate from every team's
+data, and served by `api/app/examples.py`. `order.json` lists them in the order people see them.
+
+To add or refresh one, build it with `python deploy/make_example.py source.json api/app/gallery`, add its name to `order.json`, then take its picture
+with `deploy/example_pictures.py`. Rebuild all of them when the spec format or the checks change; a test fails if a spec is no longer valid.
