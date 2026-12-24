@@ -215,7 +215,7 @@ def design_case(circuit: Circuit, spec: DeviceSpec, board: Board) -> Case:
         "inside": (round(inside_x, 3), round(inside_y, 3)), "gap_xy": gap_xy, "standoff_h": standoff, "pcb_t": THICKNESS,
         "headroom": headroom, "boss_d": 7.0, "screw_clear_d": SCREW_CLEAR, "head_d": 5.2, "head_h": head_h,
         "insert_d": INSERT_D, "insert_depth": round(insert_depth, 2), "clamp_gap": clamp, "lip_gap": rules.lip_gap,
-        "lip_h": 2.5, "lip_t": 1.4, "tongue_t": 1.2, "screws": screws, "extra_screws": extra,
+        "lip_h": 2.5, "lip_t": 1.4, "tongue_t": 1.0, "screws": screws, "extra_screws": extra,
         "windows": windows, "lip_clear": lip_clear, "lid_holes": holes, "lid_vents": vents, "wall_vents": wall_vents,
         "battery": battery or (0, 0, 0, 0, 0), "button": button, "button_z": button_z,
         "wall_mount": spec.enclosure.mount is Mount.WALL, "feet": [(x, y) for x in (fx0, fx1) for y in (fy0, fy1)],
@@ -237,7 +237,7 @@ def _tongue_shape(b: tuple[float, ...]) -> Polygon:
 
 def _tongue(x: float, y: float, area: Polygon, features: list[tuple[str, Polygon]]) -> tuple[float, ...]:
     taken = unary_union([f.buffer(1.2) for _, f in features])
-    for length in (18.0, 16.0, 14.0):
+    for length in (22.0, 20.0, 18.0):  # shorter ones would strain too much
         for w in (10.0, 8.0):
             for deg in (90, 0, 180, 270):
                 b = (x, y, length, w, float(deg))

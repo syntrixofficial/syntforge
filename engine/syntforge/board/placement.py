@@ -25,8 +25,8 @@ FANOUT = 1.6
 CORNER = HOLE_INSET + HOLE_KEEPOUT
 ANTENNA_TOP = -13.15  # module outline above the ESP32-C3-WROOM-02 origin
 # The lid button is a tongue cut into the lid. This is the smallest one the case design uses, with its slit: from the button
-# centre it reaches 14 mm one way and 5 mm the other three, and must keep clear of posts, screwdriver holes and windows.
-_LONG, _SHORT = 14.0, 5.0
+# centre it reaches 18 mm one way and 5 mm the other three, and must keep clear of posts, screwdriver holes and windows.
+_LONG, _SHORT = 18.0, 5.0
 TONGUES = tuple(tuple(_LONG if i == k else _SHORT for i in range(4)) for k in range(4))  # reach to the left, right, top, bottom
 TONGUE_EDGE = 1.4  # inside the board outline
 CLIMATE = {"sensor-temp-humidity", "sensor-pressure", "sensor-temperature"}

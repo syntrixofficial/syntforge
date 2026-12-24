@@ -185,7 +185,8 @@ def check_case(case: Case, spec: DeviceSpec, base: trimesh.Trimesh, lid: trimesh
     b = case.params["button"]
     if float(b[2]) > 0:  # type: ignore[index]
         length, width, thick = float(b[2]) - 4.5, float(b[3]), float(case.params["tongue_t"])  # type: ignore[index, arg-type]
-        travel = 0.3 + 0.25
+        gap = next(s for s in stacks(case) if s.id == "button")
+        travel = gap.nominal + gap.rss + 0.25  # the widest gap to expect, then the switch itself
         strain = 1.5 * thick * travel / length**2
         force = rules.modulus_mpa * width * thick**3 / (4 * length**3) * travel + 1.6
         report.add(D, "button-flex", "Button tongue flexes safely", strain <= 0.01 and force <= 6,
