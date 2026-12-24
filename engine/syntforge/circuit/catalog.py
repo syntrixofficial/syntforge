@@ -11,6 +11,9 @@ from dataclasses import dataclass
 
 from ..spec import SensorKind
 
+# Hold current of the 750 mA resettable fuses by air temperature: the lower of 1206L075/16 and 1812L075/33, Littelfuse rerating tables.
+FUSE_HOLD_MA = ((20, 750), (40, 650), (50, 590), (60, 540), (70, 460), (85, 360))
+
 
 @dataclass(frozen=True)
 class McuPart:

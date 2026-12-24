@@ -83,6 +83,8 @@ int main() {
   size_t n = app.sample(text, sizeof text);
   CHECK(n > 2 && text[0] == '{' && text[n - 1] == '}' && strlen(text) == n);
   std::printf("report %s\n", text);
+  const auto fields = [&text] { size_t k = 0; for (const char* p = text; *p; p++) k += *p == ':'; return k; };
+  const size_t healthy = fields();
   char tiny[12];
   CHECK(app.sample(tiny, sizeof tiny) == 0);  // never a half-written report
   for (uint8_t gone : {0x44, 0x76, 0x48, 0x19, 0x29}) {
@@ -90,6 +92,7 @@ int main() {
     App degraded(bus, platform);
     degraded.begin(true);
     CHECK(degraded.sample(text, sizeof text) > 2);  // one missing sensor never stops the others
+    CHECK(fields() == healthy);                     // its values turn into null, they do not disappear
   }
   CHECK(!app.command("nonsense") && !app.command("x=on") && !app.command("=on"));
 #if BOARD_OUTPUT_COUNT > 0

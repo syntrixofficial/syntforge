@@ -15,7 +15,7 @@ from ..board.generate import CORNER_RADIUS, THICKNESS
 from ..report import Domain, Report, Status
 from ..spec import DeviceSpec
 from ..toolchain import ToolError, run, toolchain
-from .design import INSERT_LEN, LIGHT_HALF_ANGLE, PCB_TOL, SCREW_CLEAR, SCREW_D, USB_PLUG, Case
+from .design import BUTTON_GAP, INSERT_LEN, LIGHT_HALF_ANGLE, PCB_TOL, SCREW_CLEAR, SCREW_D, USB_PLUG, Case
 
 D = Domain.ENCLOSURE
 SOLID = "Manifold solid modeller"
@@ -136,9 +136,14 @@ def stacks(case: Case) -> list[Stack]:
         )  # fmt: skip
     if float(p["button"][2]) > 0:  # type: ignore[index]
         out.append(
-            Stack("button", "Button plunger sits just above the switch", 0.3,
-                  (("switch height", 0.1), ("plunger length", t * 0.6), ("standoff height", t * 0.6), ("wall height", t * 0.6)),
-                  -0.2, 0.9, "Slightly negative values preload the switch, which has 0.25 mm of travel before it clicks.")
+            Stack("button", "Button plunger sits just above the switch", BUTTON_GAP,
+                  (("switch height", 0.1), ("plunger length", t), ("standoff height", t), ("board thickness", PCB_TOL), ("wall height", t)),
+                  -0.2, 0.95, "Slightly negative values preload the switch, which has 0.25 mm of travel before it clicks.")
+        )  # fmt: skip
+        out.append(
+            Stack("button-lift", "Button stays released if the board lifts", BUTTON_GAP - clamp,
+                  (("switch height", 0.1), ("plunger length", t), ("lid post length", t)),
+                  -0.2, 0.95, "Cables or vibration can lift the board until it meets the lid posts. The button must not press itself then.")
         )  # fmt: skip
     return out
 
@@ -204,9 +209,11 @@ def check_case(case: Case, spec: DeviceSpec, base: trimesh.Trimesh, lid: trimesh
                    measured=f"{span:.1f} mm", limit="20 mm", tool="trimesh")  # fmt: skip
     limit = spec.enclosure.max_size_mm
     if limit:
-        ok = all(a <= b + 1e-6 for a, b in zip(sorted(size), sorted(limit), strict=True))
+        outside = (max(size[:2]), min(size[:2]), size[2])
+        ok = all(b is None or a <= b + 1e-6 for a, b in zip(outside, limit, strict=True))
         report.add(Domain.REQUIREMENTS, "size", "Outside size", ok, "Assembled case, including mounting ears if any.",
-                   measured=" x ".join(f"{v:.1f}" for v in size) + " mm", limit=" x ".join(f"{v:g}" for v in limit) + " mm")  # fmt: skip
+                   measured=" x ".join(f"{v:.1f}" for v in outside) + " mm",
+                   limit=" x ".join(f"{v:g}" if v else "any" for v in limit) + " mm")  # fmt: skip
 
 
 def _contents(case: Case, base: trimesh.Trimesh, lid: trimesh.Trimesh, report: Report) -> None:

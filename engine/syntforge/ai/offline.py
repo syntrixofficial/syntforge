@@ -74,6 +74,8 @@ def interpret_offline(brief: str) -> Interpretation:
         interval = int(m[1] or 1) * {"second": 1, "minute": 60, "hour": 3600}[m[2]]
     else:
         assumptions.append("One reading per minute.")
+    if re.search(r"\d ?(mm|cm)\b", text):
+        assumptions.append("Sizes in the brief were not read. Enter the largest outside size under Case.")
     life = re.search(r"(\d+) (day|week|month)s?", text) if battery else None
     days = int(life[1]) * {"day": 1, "week": 7, "month": 30}[life[2]] if life else None
     unsupported = [Unsupported(request=r, reason=why) for p, r, why in UNSUPPORTED if _wanted(p, text)]

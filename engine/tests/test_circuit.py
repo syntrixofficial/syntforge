@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from syntforge.circuit.catalog import E24, e24_at_least
 from syntforge.circuit.ir import Circuit, SynthesisError
-from syntforge.circuit.rules import battery_days, check_circuit
+from syntforge.circuit.rules import battery_days, check_circuit, fuse_hold_ma
 from syntforge.circuit.schematic import SchematicWriter
 from syntforge.circuit.sexpr import dumps, parse
 from syntforge.circuit.symbols import pins
@@ -124,3 +124,16 @@ def test_sexpr_round_trip() -> None:
     assert parse(dumps(parse(text))) == parse(text)
     with pytest.raises(ValueError, match="Unbalanced"):
         parse("(a (b)")
+
+
+def test_loads_on_the_board_fuse_are_caught() -> None:
+    spec = DeviceSpec.model_validate({"name": "Pump", "power": "dc-12v", "outputs": [{"name": "pump", "volts": 12, "amps": 2}]})
+    circuit = synthesize(spec)
+    assert rules(circuit, spec)["load-supply"] is Status.PASS
+    regulator = next(c for c in circuit.components if "regulator" in c.tags)
+    regulator.pins["1"] = "LOAD_PUMP"
+    assert rules(circuit, spec)["load-supply"] is Status.FAIL
+
+
+def test_fuse_rating_falls_with_temperature() -> None:
+    assert fuse_hold_ma(10) == 750 and fuse_hold_ma(55) == 565 and fuse_hold_ma(85) == 360 and fuse_hold_ma(90) == 0

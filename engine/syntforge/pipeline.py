@@ -267,7 +267,9 @@ def assembly_markdown(spec: DeviceSpec, case: Case | None) -> str:
         steps.append("**Check the battery plug with a multimeter before connecting it.** Pin 1 must be positive. JST-PH wiring is not "
                      "standardised between suppliers, and a reversed cell can catch fire. Use a cell with a built-in protection circuit.")  # fmt: skip
     if spec.outputs:
-        steps.append("Loads: supply plus on terminal 1, load minus on terminal 2, supply ground on terminal 3. Low-voltage DC only.")
+        steps.append("Loads: supply plus on terminal 1, load minus on terminal 2, supply ground on terminal 3. Low-voltage DC only. "
+                     "**Fit a fuse in each load supply wire**, sized for the load ("
+                     + ", ".join(f"{o.name} {o.amps:g} A" for o in spec.outputs) + "). The fuse on the board protects only the electronics.")  # fmt: skip
     if case:
         steps.append(
             f"Place the board in the base, close the lid, and fit {case.screw_length} mm M2.5 screws from below. Tighten to about 0.3 Nm."

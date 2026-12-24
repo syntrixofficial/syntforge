@@ -161,3 +161,14 @@ def test_offline_reader_handles_names_negation_and_lookalikes() -> None:
     assert r.spec.name == "Lab Buddy"
     assert not r.spec.user_button
     assert [u.request for u in r.unsupported] == ["Display"]
+
+
+def test_a_single_size_limit_survives() -> None:
+    c, _ = claude([DRAFT | {"max_length_mm": 130}])
+    assert c.interpret("x").spec.enclosure.max_size_mm == (130, None, None)
+    none, _ = claude([DRAFT])
+    assert none.interpret("x").spec.enclosure.max_size_mm is None
+
+
+def test_offline_reader_admits_it_skips_sizes() -> None:
+    assert any("Sizes" in a for a in interpret_offline("A light sensor in a case under 130 mm long").assumptions)

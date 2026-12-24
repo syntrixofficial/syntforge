@@ -53,9 +53,9 @@ class SpecDraft(_Draft):
     unsupported: list[Unsupported]
 
     def to_spec(self) -> DeviceSpec:
-        size = (self.max_length_mm, self.max_width_mm, self.max_height_mm)
+        size = (self.max_length_mm, self.max_width_mm, self.max_height_mm)  # any of them alone is a requirement too
         data = self.model_dump(exclude={"assumptions", "unsupported", "process", "mount", "max_length_mm", "max_width_mm", "max_height_mm"})
-        data["enclosure"] = {"process": self.process, "mount": self.mount, "max_size_mm": size if all(size) else None}
+        data["enclosure"] = {"process": self.process, "mount": self.mount, "max_size_mm": size if any(size) else None}
         return DeviceSpec.model_validate(data)
 
 

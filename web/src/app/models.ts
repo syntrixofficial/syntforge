@@ -28,7 +28,7 @@ export interface DeviceSpec {
     mount: 'desk' | 'wall';
     wall_mm: number;
     corner_radius_mm: number;
-    max_size_mm: [number, number, number] | null;
+    max_size_mm: [number | null, number | null, number | null] | null;
   };
 }
 

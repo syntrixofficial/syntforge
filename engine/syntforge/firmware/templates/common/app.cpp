@@ -98,6 +98,10 @@ size_t App::sample(char* text, size_t capacity) {
 #endif
   } else {
     w.null("pressure_hpa");
+#if !BOARD_HAS_SHT40
+    w.null("temperature_c");
+    w.null("humidity_pct");
+#endif
   }
 #endif
 #if BOARD_HAS_TMP102
@@ -114,6 +118,9 @@ size_t App::sample(char* text, size_t capacity) {
     w.number("accel_z_mg", g.z_mg);
     w.number("moved", moved ? 1 : 0);
   } else {
+    w.null("accel_x_mg");
+    w.null("accel_y_mg");
+    w.null("accel_z_mg");
     w.null("moved");
   }
 #endif

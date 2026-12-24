@@ -24,6 +24,11 @@ CONNECTOR_GAP = 1.5
 FANOUT = 1.6
 CORNER = HOLE_INSET + HOLE_KEEPOUT
 ANTENNA_TOP = -13.15  # module outline above the ESP32-C3-WROOM-02 origin
+# The lid button is a tongue cut into the lid. This is the smallest one the case design uses, with its slit: from the button
+# centre it reaches 14 mm one way and 5 mm the other three, and must keep clear of posts, screwdriver holes and windows.
+_LONG, _SHORT = 14.0, 5.0
+TONGUES = tuple(tuple(_LONG if i == k else _SHORT for i in range(4)) for k in range(4))  # reach to the left, right, top, bottom
+TONGUE_EDGE = 1.4  # inside the board outline
 CLIMATE = {"sensor-temp-humidity", "sensor-pressure", "sensor-temperature"}
 
 
@@ -157,6 +162,58 @@ class Placer:
                 self.occ[self._cells((b[0], b[1] - FANOUT, b[2], b[1]), cx, cy, self.gap)] += 1
             x += self._w(c)
 
+    # -- lid button ----------------------------------------------------------------------------
+
+    def _lid_obstacles(self, skip: Component | None = None) -> list[tuple[float, float, float]]:
+        """(x, y, radius) of everything else that needs the lid, with 1.2 mm of material around it."""
+        found = [(x, y, 4.9) for x, y in self.out.holes]
+        for c in self.c.components:
+            if c is skip or c.ref not in self.out.at:
+                continue
+            x, y, r = self.out.at[c.ref]
+            if "terminal" in c.tags:
+                found += [(x + px, y + py, 3.45) for _, px, py in self.shapes[c.ref].rotated(r)[1]]
+            elif c.tags & {"light", "sensor-light"}:
+                found.append((x, y, self._lid_radius(c)))
+        return found
+
+    def _lid_radius(self, c: Component) -> float:
+        if "light" in c.tags:
+            return 2.7
+        tallest = max(o.height for o in self.c.components)
+        return max(10.0, 2 * (tallest + 3.1 - c.height) * math.tan(math.radians(20)) + 0.5) / 2 + 2.7
+
+    def _tongues(self, x: np.ndarray, y: np.ndarray, obstacles: list[tuple[float, float, float]]) -> list[np.ndarray]:
+        """For each direction, where a button at (x, y) has room for its tongue."""
+        rooms = []
+        for left, right, up, down in TONGUES:
+            x0, x1, y0, y1 = x - left, x + right, y - up, y + down
+            m = TONGUE_EDGE
+            ok = (x0 >= m) & (y0 >= m) & (x1 <= self.w - m) & (y1 <= self.h - m)
+            for ox, oy, radius in obstacles:
+                ok = ok & (np.hypot(np.maximum(np.maximum(x0 - ox, ox - x1), 0), np.maximum(np.maximum(y0 - oy, oy - y1), 0)) > radius)
+            rooms.append(ok)
+        return rooms
+
+    def _lid_room(self, c: Component, box: tuple[float, float, float, float]) -> np.ndarray | None:
+        """Candidate positions that leave the lid button its tongue, or None if this part does not matter to it."""
+        if "button" in c.tags:
+            cx, cy = self.gx + (box[0] + box[2]) / 2, self.gy + (box[1] + box[3]) / 2
+            return np.logical_or.reduce(self._tongues(cx, cy, self._lid_obstacles(c)))
+        button = next((b for b in self.c.components if "button" in b.tags and b.ref in self.out.at), None)
+        if button is None or not c.tags & {"light", "sensor-light"}:
+            return None
+        bx, by, r = self.out.at[button.ref]
+        b = self.shapes[button.ref].rotated(r)[0]
+        x, y = np.full_like(self.gx, bx + (b[0] + b[2]) / 2), np.full_like(self.gy, by + (b[1] + b[3]) / 2)
+        obstacles = self._lid_obstacles(c)
+        free = np.zeros_like(self.gx, dtype=bool)
+        for room, (left, right, up, down) in zip(self._tongues(x, y, obstacles), TONGUES, strict=True):
+            dx = np.maximum(np.maximum(x - left - self.gx, self.gx - x - right), 0)
+            dy = np.maximum(np.maximum(y - up - self.gy, self.gy - y - down), 0)
+            free |= room & (np.hypot(dx, dy) > self._lid_radius(c))
+        return free
+
     # -- cost ----------------------------------------------------------------------------------
 
     def _rule_cost(self, c: Component) -> np.ndarray:
@@ -204,6 +261,9 @@ class Placer:
             x0, x1 = x0.clip(0, self.nx), x1.clip(0, self.nx)
             y0, y1 = y0.clip(0, self.ny), y1.clip(0, self.ny)
             ok &= (integral[y1, x1] - integral[y0, x1] - integral[y1, x0] + integral[y0, x0]) == 0
+            room = self._lid_room(c, box)
+            if room is not None:
+                ok &= room
             if not ok.any():
                 continue
             cost = rules.copy()

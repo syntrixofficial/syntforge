@@ -8,6 +8,7 @@ instead of being trusted.
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 
 from ..report import Domain, Report, Status
 from ..spec import Connectivity, DeviceSpec, Mcu, PowerSource, SensorKind
@@ -17,6 +18,7 @@ from .catalog import (
     AP2112K,
     ATMEGA328P,
     ESP32_C3,
+    FUSE_HOLD_MA,
     MCP73831_THETA_JA,
     R78E33,
     SENSORS,
@@ -76,6 +78,7 @@ def battery_days(spec: DeviceSpec) -> float:
 def check_circuit(circuit: Circuit, spec: DeviceSpec, report: Report) -> None:
     _connectivity(circuit, report)
     _supply(circuit, spec, report)
+    _fuse(circuit, spec, report)
     if spec.power is PowerSource.LIPO_USB_C:
         _battery(circuit, spec, report)
     if spec.sensors:
@@ -84,6 +87,8 @@ def check_circuit(circuit: Circuit, spec: DeviceSpec, report: Report) -> None:
         _analog(circuit, spec, item.name, item.max_volts, report)
     for out in spec.outputs:
         _output(spec, out.name, out.volts, out.amps, report)
+    if spec.outputs:
+        _load_wiring(circuit, spec, report)
     _indicators(circuit, report)
     _pins(circuit, spec, report)
 
@@ -135,6 +140,46 @@ def _supply(circuit: Circuit, spec: DeviceSpec, r: Report) -> None:
         r.add(E_, "usb-budget", "Average draw within a standard USB port", total <= 500,
               f"{avg:.0f} mA for the device" + (f" plus {charge:.0f} mA charging." if charge else "."),
               measured=f"{total:.0f} mA", limit="500 mA")  # fmt: skip
+
+
+def fuse_hold_ma(celsius: float) -> float:
+    points = FUSE_HOLD_MA
+    if celsius <= points[0][0]:
+        return points[0][1]
+    for (t0, i0), (t1, i1) in pairwise(points):
+        if celsius <= t1:
+            return i0 + (i1 - i0) * (celsius - t0) / (t1 - t0)
+    return 0.0
+
+
+def _fuse(circuit: Circuit, spec: DeviceSpec, r: Report) -> None:
+    avg, peak = load_current_ma(spec)
+    need = avg + float(circuit.facts.get("charge_ma", 0))
+    if spec.power is PowerSource.DC_12V:
+        need = peak * 3.3 / R78E33.efficiency / 9  # worst case: radio burst at the lowest input voltage
+    air = spec.ambient_max_c + CASE_RISE_C
+    hold = fuse_hold_ma(air)
+    fuse = next(c for c in circuit.components if c.ref.startswith("F"))
+    loads = ""
+    if spec.outputs:
+        loads = " Switched loads do not run through it: each has its own supply terminal, which this board does not fuse."
+    r.add(E_, "input-fuse", "Input fuse carries the electronics when warm", need <= hold,
+          f"{fuse.ref} {fuse.value} feeds only the {'3.3 V supply and charger' if 'charge_ma' in circuit.facts else '3.3 V supply'}. "
+          f"Its hold current falls with temperature.{loads}",
+          measured=f"{need:.0f} mA", limit=f"{hold:.0f} mA at {air:.0f} C")  # fmt: skip
+
+
+def _load_wiring(circuit: Circuit, spec: DeviceSpec, r: Report) -> None:
+    """The board fuse is sized for the electronics, so no load current may reach it."""
+    nets = circuit.nets()
+    shared = [o.name for o in spec.outputs
+              if not {c.ref[0] for c in circuit.components if f"LOAD_{o.name.upper()}" in c.pins.values()} <= {"J", "D"}
+              or f"LOAD_{o.name.upper()}" not in nets]  # fmt: skip
+    amps = ", ".join(f"{o.name} {o.amps:g} A" for o in spec.outputs)
+    r.add(E_, "load-supply", "Loads have a supply path of their own", not shared,
+          f"Terminal 1 takes the load supply, terminal 3 its ground ({amps}). Fit a fuse for that current in the wiring; the board has none there."
+          if not shared else f"Shared with the electronics: {', '.join(shared)}",
+          measured=f"{len(shared)} shared", limit="0")  # fmt: skip
 
 
 def _battery(circuit: Circuit, spec: DeviceSpec, r: Report) -> None:

@@ -111,6 +111,29 @@ def test_firmware_runs_in_simulation(avr: DeviceSpec, tmp_path: Path) -> None:
     assert set(status(r).values()) == {Status.PASS}, [(c.id, c.detail) for c in r.checks]
 
 
+def test_a_lone_pressure_sensor_reports_every_field(tmp_path: Path) -> None:
+    spec = DeviceSpec.model_validate({"name": "Barometer", "mcu": "atmega328p", "sensors": ["pressure", "motion"]})
+    write_firmware(spec, synthesize(spec), tmp_path, "1.0.0")
+    r = Report()
+    check_firmware(spec, tmp_path, r)
+    assert set(status(r).values()) == {Status.PASS}, [(c.id, c.detail) for c in r.checks]
+
+
+def test_button_cannot_press_itself(tmp_path: Path) -> None:
+    from syntforge.enclosure.checks import stacks
+
+    for process in ("fdm", "sla", "mjf"):
+        spec = DeviceSpec.model_validate(
+            {"name": "Btn", "sensors": ["motion", "pressure"], "user_button": True, "enclosure": {"process": process}}
+        )
+        circuit = synthesize(spec)
+        (tmp_path / process).mkdir()
+        case = design_case(circuit, spec, generate_board(circuit, spec, tmp_path / process))
+        found = {s.id: s for s in stacks(case)}
+        for s in (found["button"], found["button-lift"]):
+            assert s.low <= s.nominal - s.rss and s.nominal + s.rss <= s.high, (process, s)
+
+
 def test_firmware_checks_catch_a_wrong_formula(avr: DeviceSpec, tmp_path: Path) -> None:
     write_firmware(avr, synthesize(avr), tmp_path, "1.0.0")
     source = tmp_path / "common/sensors.cpp"

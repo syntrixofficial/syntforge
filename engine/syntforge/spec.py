@@ -71,12 +71,22 @@ class LoadOutput(_Model):
     amps: float = Field(gt=0, le=2)
 
 
+SizeLimit = Annotated[float, Field(gt=0, le=1000)] | None
+
+
 class EnclosureSpec(_Model):
     process: Process = Process.FDM
     mount: Mount = Mount.DESK
     wall_mm: float = Field(default=2.4, ge=1.2, le=5)
     corner_radius_mm: float = Field(default=6, ge=2, le=15)
-    max_size_mm: tuple[float, float, float] | None = Field(default=None, description="Optional limit on outside length, width and height")
+    max_size_mm: tuple[SizeLimit, SizeLimit, SizeLimit] | None = Field(
+        default=None, description="Largest outside length (the longer side), width and height. Leave out a dimension that has no limit."
+    )
+
+    @field_validator("max_size_mm")
+    @classmethod
+    def _some_limit(cls, v: tuple[float | None, ...] | None) -> tuple[float | None, ...] | None:
+        return v if v and any(v) else None
 
 
 class DeviceSpec(_Model):

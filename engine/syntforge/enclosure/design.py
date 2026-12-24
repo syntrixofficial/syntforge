@@ -38,6 +38,7 @@ PROCESSES = {
     Process.MJF: ProcessRules("MJF, PA12", 0.18, 0.28, 0.7, 0.8, 1.01, 1700, (380, 284, 380)),
 }
 
+BUTTON_GAP = 0.5  # plunger to switch with the board seated
 PCB_TOL = 0.16  # 10% thickness tolerance on a 1.6 mm board
 SCREW_D, SCREW_CLEAR = 2.5, 2.9
 SCREW_LENGTHS = (6, 8, 10, 12, 14, 16, 18, 20, 22, 25)
@@ -183,7 +184,7 @@ def design_case(circuit: Circuit, spec: DeviceSpec, board: Board) -> Case:
     for c, (x0, y0, x1, y1) in parts:
         if "button" in c.tags:
             button = _tongue((x0 + x1) / 2, (y0 + y1) / 2, area, features)
-            button_z = z_top + c.height + 0.3
+            button_z = z_top + c.height + BUTTON_GAP
             features.append(("button", _tongue_shape(button).buffer(1.2)))
     taken = unary_union([f.buffer(1.0) for _, f in features])
     for c, (x0, y0, x1, y1) in parts:

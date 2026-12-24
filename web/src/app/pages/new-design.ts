@@ -105,6 +105,11 @@ type Item = 'analog_inputs' | 'outputs';
                 <select (change)="setCase({ mount: $any(text($event)) })"><option value="desk" [selected]="s.enclosure.mount === 'desk'">Stands on a surface</option><option value="wall" [selected]="s.enclosure.mount === 'wall'">Screwed to a wall</option></select></label>
               <label>Wall thickness <span class="unit"><input type="number" min="1.2" max="5" step="0.1" [value]="s.enclosure.wall_mm" (input)="setCase({ wall_mm: num($event) })" /> mm</span></label>
             </div>
+            <div class="row">
+              @for (side of ['Longest side', 'Shorter side', 'Height']; track side) {
+                <label>{{ side }}, at most <span class="unit"><input type="number" min="1" max="1000" [value]="s.enclosure.max_size_mm?.[$index] ?? ''" (input)="limit($index, num($event))" placeholder="no limit" /> mm</span></label>
+              }
+            </div>
             <div class="checks">
               <label class="check"><input type="checkbox" [checked]="s.status_led" (change)="set({ status_led: !s.status_led })" /> Status light</label>
               <label class="check"><input type="checkbox" [checked]="s.user_button" (change)="set({ user_button: !s.user_button })" /> Push button in the lid</label>
@@ -173,6 +178,11 @@ export class NewDesignPage {
   protected text = (e: Event): string => (e.target as HTMLInputElement).value;
   protected num = (e: Event): number => Number((e.target as HTMLInputElement).value);
   protected set(change: Partial<DeviceSpec>): void { this.spec.update((s) => ({ ...s!, ...change })); }
+  protected limit(side: number, mm: number): void {
+    const size = [...(this.spec()!.enclosure.max_size_mm ?? [null, null, null])];
+    size[side] = mm || null;
+    this.setCase({ max_size_mm: size.some(Boolean) ? (size as DeviceSpec['enclosure']['max_size_mm']) : null });
+  }
   protected setCase(change: Partial<DeviceSpec['enclosure']>): void { this.set({ enclosure: { ...this.spec()!.enclosure, ...change } }); }
   protected setPower(power: DeviceSpec['power']): void {
     const battery = power === 'lipo-usb-c';
