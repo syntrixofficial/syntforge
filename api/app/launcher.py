@@ -29,6 +29,12 @@ def enabled() -> bool:
     return bool(settings().sandbox_image)
 
 
+def _image() -> str:
+    """Vercel tags the images of a deployment with its commit, so the build machine always matches the running app."""
+    image, commit = settings().sandbox_image, os.environ.get("VERCEL_GIT_COMMIT_SHA", "")
+    return image if ":" in image or "@" in image or not commit else f"{image}:{commit[:12]}"
+
+
 def _name(revision_id: uuid.UUID, n: int) -> str:
     return f"build-{revision_id.hex}-{n}"
 
@@ -43,7 +49,7 @@ def launch(revision_id: uuid.UUID, *, needs_claude: bool, attempt: int = 0) -> N
         env["SF_ANTHROPIC_API_KEY"] = s.anthropic_api_key.get_secret_value()
     try:
         box = sandbox.create_sandbox(
-            name=_name(revision_id, attempt), image=s.sandbox_image, persistent=False, region=s.sandbox_region or None,
+            name=_name(revision_id, attempt), image=_image(), persistent=False, region=s.sandbox_region or None,
             execution_time_limit=s.job_timeout_s, resources=SandboxResources(vcpus=s.sandbox_vcpus, memory=s.sandbox_vcpus * 2048),
         )  # fmt: skip
         box.create_command("/usr/local/bin/syntforge-worker", ["--drain"], env=env)

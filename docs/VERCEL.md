@@ -22,7 +22,7 @@ Services and daemons are in beta at Vercel. The `worker` daemon is declared with
 | `SF_DATABASE_URL` | `postgresql+psycopg://syntforge_app…`, through the provider's connection pooler, with `sslmode=require` |
 | `SF_PUBLIC_ORIGIN` | The address people open, for example `https://syntforge.vercel.app` |
 | `SF_VERCEL_BLOB` | `true` |
-| `SF_SANDBOX_IMAGE` | The worker image in Vercel Container Registry |
+| `SF_SANDBOX_IMAGE` | `daemon.worker`. The app adds the tag of its own commit |
 | `PORT` | `8000` |
 | `WEB_CONCURRENCY` | `1` |
 | `FORWARDED_ALLOW_IPS` | `*`. Safe here because Vercel replaces the forwarding headers it receives |

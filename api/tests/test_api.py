@@ -310,8 +310,10 @@ def _revise(revision_id: str, org: uuid.UUID, sql: str) -> None:
 
 def test_each_build_gets_its_own_machine(account, machines, monkeypatch) -> None:
     monkeypatch.setattr(settings(), "anthropic_api_key", SecretStr("sk-secret"))
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_SHA", "0123456789abcdef0123")
     c = account()
     r, org = _request(c)
+    assert machines.created[0]["image"] == "worker:0123456789ab"  # the worker from the same commit as the app
     assert machines.created[0]["name"] == f"build-{uuid.UUID(r).hex}-0" and machines.created[0]["persistent"] is False
     env = machines.commands[0][1]["env"]
     assert "SF_ANTHROPIC_API_KEY" not in env and "VERCEL_OIDC_TOKEN" not in env  # only what this build needs
