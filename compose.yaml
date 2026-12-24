@@ -1,0 +1,41 @@
+# docker compose up --build        then open http://localhost:8000
+services:
+  db:
+    image: postgres:17
+    environment: { POSTGRES_USER: syntforge_owner, POSTGRES_DB: syntforge, POSTGRES_PASSWORD: "${DB_OWNER_PASSWORD:?set in .env}" }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U syntforge_owner -d syntforge"], interval: 3s, retries: 20 }
+  migrate:
+    build: { context: ., target: api }
+    command: python -m app.migrate
+    environment:
+      SF_MIGRATION_URL: postgresql+psycopg://syntforge_owner:${DB_OWNER_PASSWORD}@db/syntforge
+      SF_APP_DB_PASSWORD: ${DB_APP_PASSWORD:?set in .env}
+    depends_on: { db: { condition: service_healthy } }
+  api:
+    build: { context: ., target: api }
+    environment: &env
+      SF_DATABASE_URL: postgresql+psycopg://syntforge_app:${DB_APP_PASSWORD}@db/syntforge
+      SF_PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:8000}
+      SF_COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SF_ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SF_ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+      SF_MONTHLY_BUILDS: ${MONTHLY_BUILDS:-0}
+      SF_MONTHLY_AI_USD: ${MONTHLY_AI_USD:-10}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [packages:/var/lib/syntforge]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  worker:
+    build: { context: ., target: worker }
+    environment: *env
+    volumes: [packages:/var/lib/syntforge, ccache:/var/cache/ccache]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    # Builds process customer input, so the container gets as little as possible.
+    read_only: true
+    tmpfs: ["/tmp:exec,size=4g"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 6g
+    pids_limit: 512
+    stop_grace_period: 5m
+volumes: { db: {}, packages: {}, ccache: {} }

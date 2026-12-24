@@ -1,0 +1,10 @@
+.env
+node_modules/
+dist/
+.angular/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+out/

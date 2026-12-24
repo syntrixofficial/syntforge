@@ -1,0 +1,15 @@
+SyntForge
+Copyright 2026 The SyntForge contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE), with these exceptions:
+
+  engine/syntforge/firmware/templates/   MIT-0. Copied into every generated design, so that designs are yours
+  engine/syntforge/enclosure/case.scad   to use, change and sell without conditions.
+
+  engine/syntforge/firmware/templates/test/avr_sim.cpp   GPL-3.0-or-later, because it links to simavr. It is a
+                                                         test program and is not part of any firmware.
+  engine/syntforge/board/kicad_worker.py                 GPL-3.0-or-later, because it uses KiCad's Python module.
+
+The web app bundles Angular and three.js (MIT) and the fonts B612 and Barlow (SIL Open Font License 1.1).
+KiCad, OpenSCAD, ESP-IDF, avr-gcc, simavr and cppcheck are separate programs under their own licences.
+KiCad's symbols, footprints and 3D models are CC-BY-SA 4.0 with an exception for designs that use them.

@@ -1,0 +1,71 @@
+@import '@fontsource/b612/400.css';
+@import '@fontsource/b612/700.css';
+@import '@fontsource/barlow-semi-condensed/500.css';
+@import '@fontsource/barlow-semi-condensed/600.css';
+
+/* Drafting film, solder-mask green and bare copper. */
+:root {
+  --ink: #16293a;
+  --text: #22323f;
+  --muted: #56687a;
+  --film: #e6ecef;
+  --sheet: #fbfcfc;
+  --line: #c3ced5;
+  --mask: #0c5a49;
+  --mask-deep: #084236;
+  --copper: #c9783a;
+  --copper-deep: #8f4a16;
+  --copper-pale: #f8ebdf;
+  --red: #a3262e;
+  --red-pale: #f9e6e6;
+  --mask-pale: #dcece7;
+  --display: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+  --body: 'B612', Verdana, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light; }
+body { margin: 0; background: var(--film); color: var(--text); font: 14px/1.55 var(--body); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { color: var(--ink); font-family: var(--display); font-weight: 600; line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: 34px; } h2 { font-size: 23px; } h3 { font-size: 18px; }
+p { margin: 0 0 12px; max-width: 72ch; }
+a { color: var(--mask); text-underline-offset: 3px; }
+code, pre { font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace; font-size: 13px; }
+:focus-visible { outline: 3px solid var(--copper); outline-offset: 2px; }
+
+button, .button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 7px 16px; border: 1px solid var(--line);
+  border-radius: 4px; background: var(--sheet); color: var(--ink); font: 700 14px/1.2 var(--body); text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+button:hover, .button:hover { border-color: var(--muted); }
+button.primary, .button.primary { background: var(--mask); border-color: var(--mask); color: #fff; }
+button.primary:hover, .button.primary:hover { background: var(--mask-deep); }
+button.quiet { background: none; border-color: transparent; font-weight: 400; }
+button:disabled { opacity: .55; cursor: default; }
+
+label { display: grid; gap: 5px; font-weight: 700; color: var(--ink); }
+label small, .hint { font-weight: 400; color: var(--muted); font-size: 13px; }
+input, select, textarea {
+  width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid #93a3af; border-radius: 3px; background: #fff; color: var(--text); font: 14px/1.5 var(--body);
+}
+input[type='checkbox'], input[type='radio'] { width: 18px; min-height: 18px; height: 18px; margin: 0; accent-color: var(--mask); flex: none; }
+label.check { display: flex; align-items: center; gap: 9px; font-weight: 400; }
+textarea { resize: vertical; }
+
+.page { max-width: 1120px; margin: 0 auto; padding: 34px 28px 64px; }
+.sheet { background: var(--sheet); border: 1px solid var(--line); }
+.notice { padding: 11px 14px; border-left: 4px solid var(--copper); background: var(--copper-pale); color: #4d2a0e; margin: 0 0 16px; max-width: none; }
+.notice.bad { border-color: var(--red); background: var(--red-pale); color: #5d1318; }
+.notice.good { border-color: var(--mask); background: var(--mask-pale); color: #0a3b30; }
+
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font-weight: 700; color: var(--ink); }
+th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.mark { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; }
+.mark::before { content: ''; width: 11px; height: 11px; flex: none; background: var(--muted); border-radius: 50%; }
+.mark.pass { color: var(--mask); } .mark.pass::before { background: var(--mask); }
+.mark.warn { color: var(--copper-deep); } .mark.warn::before { background: var(--copper); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.mark.fail { color: var(--red); } .mark.fail::before { background: var(--red); border-radius: 0; }
+@media (max-width: 640px) { .page { padding: 22px 16px 48px; } h1 { font-size: 28px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

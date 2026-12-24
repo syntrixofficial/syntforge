@@ -1,0 +1,11 @@
+{
+  "name": "Tank Controller",
+  "summary": "Mains-adapter powered controller for a water tank: level and flow inputs, pump and valve outputs.",
+  "connectivity": "wifi-mqtt",
+  "power": "dc-12v",
+  "sensors": ["temperature"],
+  "analog_inputs": [{ "name": "level", "max_volts": 10 }, { "name": "flow", "max_volts": 5 }],
+  "outputs": [{ "name": "pump", "volts": 12, "amps": 2 }, { "name": "valve", "volts": 12, "amps": 1 }],
+  "sample_interval_s": 10,
+  "enclosure": { "process": "mjf", "mount": "wall" }
+}

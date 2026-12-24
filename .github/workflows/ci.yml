@@ -1,0 +1,31 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: sf_owner, POSTGRES_PASSWORD: owner, POSTGRES_DB: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -e engine -e api ruff mypy pytest httpx
+      - run: ruff check engine api && ruff format --check engine api
+      - run: mypy engine/syntforge --ignore-missing-imports
+      # The rest of the engine tests need KiCad 9 and the compilers: see toolchain.yml.
+      - run: cd engine && pytest -q tests/test_ai.py
+      - run: cd api && pytest -q -m "not toolchain"
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: cd web && npm ci && npx ng build

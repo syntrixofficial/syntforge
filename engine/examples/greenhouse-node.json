@@ -1,0 +1,15 @@
+{
+  "name": "Greenhouse Node",
+  "summary": "Battery powered monitor for a small greenhouse. Reads air temperature, humidity, light and soil moisture, reports over Wi-Fi, and opens an irrigation valve.",
+  "connectivity": "wifi-mqtt",
+  "power": "lipo-usb-c",
+  "battery_mah": 2000,
+  "sensors": ["temp-humidity", "motion", "light"],
+  "analog_inputs": [{ "name": "soil", "max_volts": 3.0 }],
+  "outputs": [{ "name": "valve", "volts": 12, "amps": 0.5 }],
+  "user_button": true,
+  "sample_interval_s": 300,
+  "min_battery_days": 30,
+  "ambient_max_c": 40,
+  "enclosure": { "process": "fdm", "mount": "wall" }
+}

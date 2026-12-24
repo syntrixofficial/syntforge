@@ -1,0 +1,9 @@
+{
+  "name": "Room Monitor",
+  "summary": "Small USB powered desk sensor for temperature, humidity and air pressure with a serial output.",
+  "mcu": "atmega328p",
+  "power": "usb-c",
+  "sensors": ["temp-humidity", "pressure"],
+  "sample_interval_s": 60,
+  "enclosure": { "process": "sla", "mount": "desk" }
+}

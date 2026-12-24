@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "syntforge-engine"
+version = "0.1.0"
+description = "Turns a functional spec into a verified schematic, board, enclosure and firmware"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.10",
+  "numpy>=2.0",
+  "trimesh>=4.6",
+  "manifold3d>=3.0",
+  "shapely>=2.0",
+  "rtree>=1.3",
+  "scipy>=1.14",
+  "networkx>=3.3",
+  "mapbox-earcut>=1.0",
+  "anthropic>=1.0",
+]
+
+[project.scripts]
+syntforge = "syntforge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["syntforge*"]
+
+[tool.setuptools.package-data]
+syntforge = ["firmware/templates/**/*", "circuit/*.py", "enclosure/*.scad"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+markers = ["toolchain: needs KiCad, OpenSCAD and the firmware compilers"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "S", "C4", "PTH"]
+ignore = ["S101", "S311", "RUF001", "RUF002", "RUF003", "S603", "S607", "S105", "E731", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"syntforge/board/kicad_worker.py" = ["PTH"]

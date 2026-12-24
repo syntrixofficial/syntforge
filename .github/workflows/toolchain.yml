@@ -1,0 +1,30 @@
+name: Toolchain
+# Builds the worker image and runs every engine test in it, with real KiCad, OpenSCAD and compilers.
+on:
+  push:
+    branches: [main]
+    paths: [Dockerfile, .dockerignore, "engine/**", "deploy/**", .github/workflows/toolchain.yml]
+  pull_request:
+    paths: [Dockerfile, .dockerignore, "engine/**", "deploy/**", .github/workflows/toolchain.yml]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "toolchain-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room for the engineering tools
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h /
+      - run: docker build --target api -t syntforge-api:ci .
+      - run: docker build --target worker -t syntforge-worker:ci .
+      - run: docker run --rm syntforge-worker:ci python -m syntforge.cli doctor
+      - name: Engine tests
+        run: >
+          docker run --rm -u root -v "$PWD/engine:/src" -w /src syntforge-worker:ci
+          sh -c "pip install -q pytest && python -m pytest -q"
+      - name: Build an ESP32 design as the service would
+        run: >
+          docker run --rm -v "$PWD/engine/examples:/ex:ro" --read-only --tmpfs /tmp:exec,size=4g --tmpfs /var/cache/ccache:uid=10001 --cap-drop ALL
+          syntforge-worker:ci python -m syntforge.cli build /ex/greenhouse-node.json -o /tmp/out
