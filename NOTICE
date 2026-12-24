@@ -10,6 +10,6 @@ Licensed under the Apache License, Version 2.0 (see LICENSE), with these excepti
                                                          test program and is not part of any firmware.
   engine/syntforge/board/kicad_worker.py                 GPL-3.0-or-later, because it uses KiCad's Python module.
 
-The web app bundles Angular and three.js (MIT) and the fonts B612 and Barlow (SIL Open Font License 1.1).
+The web app bundles Angular and three.js (MIT) and the font Archivo (SIL Open Font License 1.1).
 KiCad, OpenSCAD, ESP-IDF, avr-gcc, simavr and cppcheck are separate programs under their own licences.
 KiCad's symbols, footprints and 3D models are CC-BY-SA 4.0 with an exception for designs that use them.

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import {
-  AuditEntry, DeviceSpec, Interpretation, Me, PackageFile, Project, ProjectRow, Review, Revision, Role, Team, Usage,
+  AuditEntry, DeviceSpec, Interpretation, PackageFile, Project, ProjectRow, Review, Revision, Role, SessionInfo, SignupRequest, Team, Usage,
 } from './models';
 
 export class ApiError extends Error {
@@ -8,6 +8,9 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+/** Where the server answers, when the page hosting the app is not at its root. */
+const BASE = document.querySelector<HTMLElement>('app-root')?.dataset['base'] ?? '';
 
 /** The whole server surface the app uses. The demo build swaps in recorded data. */
 @Injectable({ providedIn: 'root' })
@@ -17,7 +20,7 @@ export class Api {
   protected async request(method: string, path: string, body?: unknown): Promise<Response> {
     let r: Response;
     try {
-      r = await fetch(`/api${path}`, {
+      r = await fetch(`${BASE}/api${path}`, {
         method,
         credentials: 'same-origin',
         headers: { 'x-requested-with': 'syntforge', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
@@ -37,10 +40,14 @@ export class Api {
     return (await this.request(method, path, body)).json();
   }
 
-  me = () => this.json<Me>('GET', '/me');
-  login = (email: string, password: string) => this.json('POST', '/auth/login', { email, password });
+  session = () => this.json<SessionInfo>('GET', '/session');
+  guest = () => this.json('POST', '/auth/guest', {});
+  login = (email: string, password: string, confirm = '') => this.json('POST', '/auth/login', { email, password, confirm });
   signup = (b: { name: string; email: string; password: string; organization: string }) => this.json('POST', '/auth/signup', b);
   join = (b: { token: string; name: string; password: string }) => this.json('POST', '/auth/join', b);
+  resend = () => this.json('POST', '/auth/confirm/resend', {});
+  signupRequest = (token: string) => this.json<SignupRequest>('POST', '/signups/lookup', { token });
+  decide = (token: string, decision: 'approved' | 'declined') => this.json('POST', '/signups/decide', { token, decision });
   logout = () => this.json('POST', '/auth/logout', {});
 
   projects = () => this.json<ProjectRow[]>('GET', '/projects');
@@ -56,7 +63,7 @@ export class Api {
   async file(id: string, path: string): Promise<Blob> {
     return (await this.request('GET', `/revisions/${id}/files/${path.split('/').map(encodeURIComponent).join('/')}`)).blob();
   }
-  packageUrl = (id: string): string | null => `/api/revisions/${id}/package.zip`;
+  packageUrl = (id: string): string | null => `${BASE}/api/revisions/${id}/package.zip`;
 
   usage = () => this.json<Usage>('GET', '/usage');
   team = () => this.json<Team>('GET', '/team');

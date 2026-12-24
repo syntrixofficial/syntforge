@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import text, update
+from sqlalchemy import delete, text, update
 from syntforge.ai.client import AIUnavailable, Claude
 from syntforge.ai.policy import Usage
 from syntforge.pipeline import Customize, StageError, build, make_zip
@@ -22,27 +22,27 @@ from syntforge.spec import DeviceSpec
 from . import storage
 from .config import settings
 from .db import transaction
-from .models import Revision, UsageEvent
+from .models import AIHold, Revision, UsageEvent
 
 log = logging.getLogger("syntforge.worker")
 HEARTBEAT_S, STALE = 15, "2 minutes"
 MAX_ATTEMPTS = 2
 
 
-def record_ai(org_id: uuid.UUID, revision_id: uuid.UUID | None, u: Usage) -> None:
+def record_ai(org_id: uuid.UUID, revision_id: uuid.UUID | None, u: Usage, client: str | None = None) -> None:
     with transaction(org_id) as s:
         s.add(UsageEvent(org_id=org_id, revision_id=revision_id, kind=f"ai.{u.task}", effort=u.effort,
                          input_tokens=u.input_tokens + u.cache_read_tokens + u.cache_write_tokens, output_tokens=u.output_tokens,
-                         cost_usd=u.cost_usd))  # fmt: skip
+                         cost_usd=u.cost_usd, client=client))  # fmt: skip
 
 
-def claude(org_id: uuid.UUID, revision_id: uuid.UUID | None = None) -> Claude | None:
+def claude(org_id: uuid.UUID, revision_id: uuid.UUID | None = None, client: str | None = None) -> Claude | None:
     key = settings().anthropic_api_key.get_secret_value()
     if not key:
         return None
     import anthropic
 
-    return Claude(anthropic.Anthropic(api_key=key, max_retries=3), on_usage=lambda u: record_ai(org_id, revision_id, u))
+    return Claude(anthropic.Anthropic(api_key=key, max_retries=3), on_usage=lambda u: record_ai(org_id, revision_id, u, client))
 
 
 def claim() -> tuple[uuid.UUID, uuid.UUID] | None:
@@ -59,7 +59,7 @@ def _save(org_id: uuid.UUID, revision_id: uuid.UUID, **values: Any) -> None:
 def run_one(revision_id: uuid.UUID, org_id: uuid.UUID) -> None:
     with transaction(org_id) as s:
         r = s.get_one(Revision, revision_id)
-        spec, number, request = DeviceSpec.model_validate(r.spec), r.number, r.feature_request
+        spec, number, request, client = DeviceSpec.model_validate(r.spec), r.number, r.feature_request, r.client
     stages: dict[str, Any] = {}
     stop = threading.Event()
 
@@ -76,7 +76,7 @@ def run_one(revision_id: uuid.UUID, org_id: uuid.UUID) -> None:
     try:
         with tempfile.TemporaryDirectory(prefix="sf-build-") as tmp:
             out = Path(tmp) / spec.slug
-            result = build(spec, out, revision=str(number), progress=progress, customize=_customizer(org_id, revision_id, request))
+            result = build(spec, out, revision=str(number), progress=progress, customize=_customizer(org_id, revision_id, request, client))
             storage.save(org_id, revision_id, make_zip(out, spec.slug))
             report = {"verdict": result.verdict, "summary": result.summary, "timings_s": result.timings,
                       "checks": [c.model_dump(mode="json") for c in result.report.checks]}  # fmt: skip
@@ -88,14 +88,17 @@ def run_one(revision_id: uuid.UUID, org_id: uuid.UUID) -> None:
               error="The build crashed. The details are in our log and this build is not counted.")  # fmt: skip
     finally:
         stop.set()
+        if request:
+            with transaction() as s:
+                s.execute(delete(AIHold).where(AIHold.revision_id == revision_id))
 
 
-def _customizer(org_id: uuid.UUID, revision_id: uuid.UUID, request: str) -> Customize | None:
+def _customizer(org_id: uuid.UUID, revision_id: uuid.UUID, request: str, who: str | None) -> Customize | None:
     if not request.strip():
         return None
 
     def customize(parameters: str, validate):
-        client = claude(org_id, revision_id)
+        client = claude(org_id, revision_id, who)
         if client is None:
             raise StageError("Custom case features need a Claude API key, which is not configured on this server.")
         try:

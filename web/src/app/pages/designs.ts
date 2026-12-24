@@ -11,7 +11,8 @@ import { RevisionState } from '../ui/mark';
   imports: [RouterLink, DatePipe, RevisionState],
   template: `
     <div class="page">
-      <div class="top"><h1>Designs</h1>@if (session.canEdit()) { <a class="button primary" routerLink="/new">New design</a> }</div>
+      <div class="top"><h1>{{ session.approved() || api.demo ? 'Designs' : 'Your designs' }}</h1>@if (session.canEdit()) { <a class="button primary" routerLink="/">New design</a> }</div>
+      @if (!session.approved() && !api.demo) { <p class="lead">Guest designs belong to this browser and are deleted after 14 days. Download what you want to keep.</p> }
       @if (error()) { <p class="notice bad" role="alert">{{ error() }}</p> }
       @if (projects(); as list) {
         <ul>
@@ -30,30 +31,31 @@ import { RevisionState } from '../ui/mark';
               }
             </li>
           } @empty {
-            <li class="sheet empty"><h2>No designs yet</h2><p>Write down what the device should do, in your own words. You will see the resulting spec and can correct it before anything is built.</p><a class="button primary" routerLink="/new">Write the first brief</a></li>
+            <li class="sheet empty"><h2>No designs yet</h2><p>Write down what the device should do, in your own words. You will see the resulting spec and can correct it before anything is built.</p><a class="button primary" routerLink="/">Write the first brief</a></li>
           }
         </ul>
       }
     </div>
   `,
   styles: `
-    .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+    .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; } .lead { margin-bottom: 22px; color: var(--muted); }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
     li { display: grid; grid-template-columns: 1fr 300px; }
     .body { padding: 20px 24px; } .body p { margin: 8px 0 0; } h2 a { color: inherit; text-decoration-color: var(--line); } h2 a:hover { text-decoration-color: currentColor; }
     .block { margin: 0; display: grid; grid-template-columns: 1fr 1.6fr; border-left: 1px solid var(--line); align-self: end; height: 100%; }
     .block > div { padding: 9px 14px; border-bottom: 1px solid var(--line); } .block > div:first-child { border-right: 1px solid var(--line); }
-    .block .wide { grid-column: 1 / -1; border-bottom: 0; } dt { font-size: 12px; color: var(--muted); } dd { margin: 0; }
+    .block .wide { grid-column: 1 / -1; border-bottom: 0; } dt { font-size: .85rem; color: var(--muted); } dd { margin: 0; }
     .empty { display: block; padding: 32px; } .empty h2 { margin-bottom: 8px; }
     @media (max-width: 760px) { li { grid-template-columns: 1fr; } .block { border-left: 0; border-top: 1px solid var(--line); } }
   `,
 })
 export class DesignsPage {
   protected readonly session = inject(Session);
+  protected readonly api = inject(Api);
   protected readonly projects = signal<ProjectRow[] | null>(null);
   protected readonly error = signal('');
 
   constructor() {
-    inject(Api).projects().then((p) => this.projects.set(p), (e) => this.error.set(e.message));
+    this.api.projects().then((p) => this.projects.set(p), (e) => this.error.set(e.message));
   }
 }

@@ -19,7 +19,10 @@ export class DemoApi extends Api {
   }
   private refuse = async (): Promise<never> => { throw new ApiError(403, READ_ONLY); };
 
-  override me = async () => this.data.me;
+  override session = async () => ({
+    me: this.data.me,
+    site: { operator: '', guests: false, sign_up: false, approval: false, guest_daily_ai_usd: 0, guest_daily_builds: 0, daily_ai_usd: 0 },
+  });
   override projects = async () => this.data.designs.map((d) => d.project);
   override project = async (id: string): Promise<Project> => {
     const d = this.design(id);
@@ -42,6 +45,9 @@ export class DemoApi extends Api {
   override login = this.refuse;
   override signup = this.refuse;
   override join = this.refuse;
+  override guest = this.refuse;
+  override resend = this.refuse;
+  override decide = this.refuse;
   override logout = this.refuse;
   override createProject = this.refuse;
   override createRevision = this.refuse;

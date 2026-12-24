@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from sqlalchemy import text
 
 from . import launcher
@@ -77,11 +79,32 @@ app.include_router(api)
 if settings().web_dir:
     root: Path = settings().web_dir.resolve()  # type: ignore[union-attr]
 
+    @lru_cache(maxsize=1)
+    def _loader() -> str:
+        """Lets another page host the app with one stable script, although the built files change names with every version."""
+        page = (root / "index.html").read_text()
+        style = re.search(r'href="(styles-[^"]+\.css)"', page)
+        script = re.search(r'src="(main-[^"]+\.js)"', page)
+        if not style or not script:
+            raise HTTPException(404, "Not found.")
+        return (
+            "const at = (name) => new URL(name, import.meta.url).href;\n"
+            f"const l = Object.assign(document.createElement('link'), {{ rel: 'stylesheet', href: at('{style[1]}') }});\n"
+            "await new Promise((done) => { l.onload = l.onerror = done; document.head.append(l); });\n"
+            f"await import(at('{script[1]}'));\n"
+        )
+
+    @app.get("/embed.js", include_in_schema=False)
+    def embed() -> Response:
+        return Response(_loader(), media_type="text/javascript", headers={"cache-control": "no-cache"})
+
     @app.get("/{path:path}", include_in_schema=False)
-    def web(path: str) -> FileResponse:
+    def web(path: str) -> Response:
         target = (root / path).resolve()
         if path and target.is_relative_to(root) and target.is_file():
             return FileResponse(target, headers={"cache-control": "public, max-age=31536000, immutable"} if "-" in target.name else None)
         if path.startswith("api/"):
             raise HTTPException(404, "Not found.")
+        if settings().app_url:
+            return RedirectResponse(settings().app_url, 307)
         return FileResponse(root / "index.html", headers={"cache-control": "no-cache"})
