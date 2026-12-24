@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "app": { "root": ".", "runtime": "container", "entrypoint": "Dockerfile#api" }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": { "service": "app" } }],
+  "daemons": {
+    "worker": { "root": ".", "entrypoint": "Dockerfile#worker", "instances": { "iad1": 0 } }
+  }
+}

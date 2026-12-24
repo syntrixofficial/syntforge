@@ -1,4 +1,4 @@
-"""Build packages, on local disk or in S3. Keys always start with the organization."""
+"""Build packages, on local disk, in S3 or in Vercel Blob. Keys always start with the organization."""
 
 from __future__ import annotations
 
@@ -28,6 +28,11 @@ def save(org_id: uuid.UUID, revision_id: uuid.UUID, data: bytes) -> None:
     if s.s3_bucket:
         _s3().put_object(Bucket=s.s3_bucket, Key=s.s3_prefix + _key(org_id, revision_id), Body=data, ServerSideEncryption="aws:kms")
         return
+    if s.vercel_blob:
+        from vercel.blob import sync as blob
+
+        blob.put_blob(s.s3_prefix + _key(org_id, revision_id), data, access="private", content_type="application/zip", allow_overwrite=True)
+        return
     path = s.storage_dir / _key(org_id, revision_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".part")
@@ -44,6 +49,14 @@ def load(org_id: uuid.UUID, revision_id: uuid.UUID) -> bytes | None:
         except client.exceptions.NoSuchKey:
             return None
         return body
+    if s.vercel_blob:
+        from vercel.blob import BlobNotFoundError
+        from vercel.blob import sync as blob
+
+        try:
+            return blob.get_blob(s.s3_prefix + _key(org_id, revision_id), access="private").body
+        except BlobNotFoundError:
+            return None
     path: Path = s.storage_dir / _key(org_id, revision_id)
     return path.read_bytes() if path.is_file() else None
 

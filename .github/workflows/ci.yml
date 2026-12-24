@@ -16,9 +16,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - run: pip install -e engine -e api ruff mypy pytest httpx
-      - run: ruff check engine api && ruff format --check engine api
-      - run: mypy engine/syntforge --ignore-missing-imports
+      - run: pip install -e engine -e "api[vercel]" ruff mypy pytest httpx
+      - run: ruff check engine api deploy && ruff format --check engine api deploy
+      - run: mypy engine/syntforge --ignore-missing-imports && cd api && mypy app --ignore-missing-imports
       # The rest of the engine tests need KiCad 9 and the compilers: see toolchain.yml.
       - run: cd engine && pytest -q tests/test_ai.py
       - run: cd api && pytest -q -m "not toolchain"

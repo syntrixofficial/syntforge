@@ -3,9 +3,9 @@ name: Toolchain
 on:
   push:
     branches: [main]
-    paths: [Dockerfile, .dockerignore, "engine/**", "deploy/**", .github/workflows/toolchain.yml]
+    paths: [Dockerfile, "api/**", .dockerignore, "engine/**", "deploy/**", .github/workflows/toolchain.yml]
   pull_request:
-    paths: [Dockerfile, .dockerignore, "engine/**", "deploy/**", .github/workflows/toolchain.yml]
+    paths: [Dockerfile, "api/**", .dockerignore, "engine/**", "deploy/**", .github/workflows/toolchain.yml]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "toolchain-${{ github.ref }}", cancel-in-progress: true }
@@ -28,3 +28,14 @@ jobs:
         run: >
           docker run --rm -v "$PWD/engine/examples:/ex:ro" --read-only --tmpfs /tmp:exec,size=4g --tmpfs /var/cache/ccache:uid=10001 --cap-drop ALL
           syntforge-worker:ci python -m syntforge.cli build /ex/greenhouse-node.json -o /tmp/out
+      - name: Start the worker the way a build machine does, as another user and without the image's environment
+        run: |
+          docker images syntforge-worker:ci
+          docker run -d --name db --network host -e POSTGRES_USER=owner -e POSTGRES_PASSWORD=owner -e POSTGRES_DB=syntforge postgres:17
+          until docker exec db pg_isready -U owner -d syntforge; do sleep 1; done; sleep 2
+          docker run --rm --network host -e SF_MIGRATION_URL=postgresql+psycopg://owner:owner@localhost/syntforge \
+            -e SF_APP_DB_PASSWORD=only-for-this-test syntforge-api:ci python -m app.migrate
+          docker run --rm --network host -u 1234 --entrypoint env syntforge-worker:ci -i \
+            SF_DATABASE_URL=postgresql+psycopg://syntforge_app:only-for-this-test@localhost/syntforge /usr/local/bin/syntforge-worker --drain
+          docker run -d --name web --network host -e PORT=8080 -e SF_DATABASE_URL=postgresql+psycopg://syntforge_app:only-for-this-test@localhost/syntforge syntforge-api:ci
+          sleep 6; curl -fsS localhost:8080/healthz && curl -fsS localhost:8080/ | grep -q "<app-root" && echo " web app served"

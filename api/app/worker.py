@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import signal
+import sys
 import tempfile
 import threading
 import time
@@ -116,11 +117,14 @@ def main() -> None:
 
     signal.signal(signal.SIGTERM, finish)
     signal.signal(signal.SIGINT, finish)
+    drain = "--drain" in sys.argv[1:]  # leave once the queue is empty
     log.info("worker ready")
     while running:
         job = claim()
         if job:
             run_one(*job)
+        elif drain:
+            break
         else:
             time.sleep(1)
 

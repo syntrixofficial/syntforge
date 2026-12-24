@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -19,7 +20,7 @@ from syntforge.ai.offline import interpret_offline
 from syntforge.report import Check, Report
 from syntforge.spec import DeviceSpec
 
-from . import storage
+from . import launcher, storage
 from .config import settings
 from .db import transaction, use_org
 from .models import AuditEntry, Invitation, LoginFailure, Membership, Organization, Project, Revision, SessionToken, UsageEvent, User
@@ -174,6 +175,11 @@ def _lock_org(s: Session, a: Actor) -> None:
 def _check_ai_budget(a: Actor) -> None:
     with transaction(a.org_id) as s:
         u = _usage(s, a)
+        total = settings().monthly_ai_usd_server
+        if total and (s.scalar(select(func.ai_spend_since(_month_start()))) or 0) >= total:
+            raise HTTPException(
+                429, "This server has reached its monthly limit for Claude. Fill in the spec by hand; everything else still works."
+            )
     if u["ai_limit_usd"] and u["ai_cost_usd"] >= u["ai_limit_usd"]:
         raise HTTPException(
             429, "Your team has reached this server's monthly limit for Claude. Fill in the spec by hand; everything else still works."
@@ -288,7 +294,39 @@ def create_revision(project_id: uuid.UUID, body: NewRevision, a: Engineer) -> di
                      feature_request=body.feature_request, stages={}, created_by=a.user_id)  # fmt: skip
         s.add(r)
         audit(s, a, "revision.requested", str(r.id), project=p.name, number=number)
-        return {"id": r.id, "number": number}
+        revision_id = r.id
+    if launcher.enabled():
+        _launch(revision_id, a, body.feature_request)
+    return {"id": revision_id, "number": number}
+
+
+def _launch(revision_id: uuid.UUID, a: Actor, feature_request: str, attempt: int = 0) -> None:
+    try:
+        launcher.launch(revision_id, needs_claude=bool(feature_request), attempt=attempt)
+    except launcher.LaunchError as e:
+        with transaction(a.org_id) as s:
+            r = _revision(s, revision_id)
+            if r.state == "queued":
+                r.state, r.error, r.finished_at = "error", str(e), datetime.now(UTC)
+
+
+def _look_after(r: Revision, a: Actor) -> None:
+    """On-demand machines have no supervisor, so whoever watches the build restarts a lost one and ends a finished one."""
+    now = datetime.now(UTC)
+    if r.finished_at:
+        if now - r.finished_at < timedelta(minutes=2):
+            launcher.stop(r.id, r.created_at, r.finished_at)
+        return
+    attempt = launcher.attempt_due(r.created_at, r.heartbeat_at or r.created_at)
+    if attempt is None:
+        return
+    if attempt <= launcher.TRIES:
+        _launch(r.id, a, r.feature_request, attempt)
+    else:
+        with transaction(a.org_id) as s:
+            lost = _revision(s, r.id)
+            if lost.state in ("queued", "running"):
+                lost.state, lost.error, lost.finished_at = "error", "The build machine stopped responding. Start the build again.", now
 
 
 def _revision(s: Session, revision_id: uuid.UUID) -> Revision:
@@ -303,10 +341,19 @@ def get_revision(revision_id: uuid.UUID, a: Viewer) -> dict[str, Any]:
     with transaction(a.org_id) as s:
         r = _revision(s, revision_id)
         approver = s.scalar(select(User.name).where(User.id == r.approved_by)) if r.approved_by else None
-        return {
+        answer = {
             **_revision_row(r), "project_id": r.project_id, "spec": r.spec, "feature_request": r.feature_request, "report": r.report,
             "review": r.review, "approved_by": approver, "approval_note": r.approval_note,
         }  # fmt: skip
+    if launcher.enabled():
+        _look_after(r, a)
+    return answer
+
+
+def _stream(data: bytes, media_type: str, headers: dict[str, str]) -> StreamingResponse:
+    """Serverless hosts cap a plain response at a few megabytes, but not a streamed one."""
+    view, size = memoryview(data), 256 * 1024
+    return StreamingResponse((bytes(view[i : i + size]) for i in range(0, len(data), size)), media_type=media_type, headers=headers)
 
 
 def _package(revision_id: uuid.UUID, a: Actor) -> tuple[Revision, bytes]:
@@ -334,7 +381,7 @@ def get_file(revision_id: uuid.UUID, path: str, a: Viewer) -> Response:
         "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
         "cache-control": "private, max-age=3600",
     }
-    return Response(data, media_type=kind, headers=headers)
+    return _stream(data, kind, headers)
 
 
 @api.get("/revisions/{revision_id}/package.zip")
@@ -351,7 +398,7 @@ def download(revision_id: uuid.UUID, a: Viewer) -> Response:
     with transaction(a.org_id) as s:
         audit(s, a, "package.downloaded", str(revision_id), approved=approved)
     name = f"{root}-r{r.number}-{'released' if approved else 'draft'}.zip"
-    return Response(buffer.getvalue(), media_type="application/zip", headers={"content-disposition": f'attachment; filename="{name}"'})
+    return _stream(buffer.getvalue(), "application/zip", {"content-disposition": f'attachment; filename="{name}"'})
 
 
 class Approval(Body):

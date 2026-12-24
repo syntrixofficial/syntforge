@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import threading
 import uuid
+from types import SimpleNamespace
 
 import pytest
 from pydantic import SecretStr
@@ -255,3 +256,89 @@ def test_a_real_build_through_the_worker(account) -> None:
     names = {f["path"] for f in c.get(f"/api/revisions/{rid}/files").json()}
     assert {"enclosure/base.stl", "hardware/bench-logger.kicad_sch", "firmware/build/firmware.hex"} <= names
     assert c.get(f"/api/revisions/{rid}/files/hardware/bench-logger.glb").content[:4] == b"glTF"
+
+
+def test_claude_limit_for_the_whole_server(account, monkeypatch) -> None:
+    monkeypatch.setattr(settings(), "monthly_ai_usd_server", 0.5)
+    monkeypatch.setattr(settings(), "anthropic_api_key", SecretStr("test"))
+    first, second = account("One"), account("Two")
+    org = org_of(first)
+    with transaction(org) as s:
+        s.add(UsageEvent(org_id=org, kind="ai.interpret", cost_usd=1))
+    for c in (first, second):  # the other team spent nothing, but the server's owner pays one bill
+        r = c.post("/api/interpret", json={"brief": "A battery powered humidity logger"})
+        assert r.status_code == 429 and "server" in r.json()["detail"]
+
+
+class FakeSandbox:
+    def __init__(self) -> None:
+        self.created: list[dict] = []
+        self.commands: list[tuple] = []
+        self.destroyed: list[str] = []
+        self.error: Exception | None = None
+
+    def install(self, monkeypatch) -> None:
+        from vercel.sandbox import sync
+
+        def create(**kw):
+            if self.error:
+                raise self.error
+            self.created.append(kw)
+            return SimpleNamespace(create_command=lambda *a, **k: self.commands.append((a, k)))
+
+        monkeypatch.setattr(settings(), "sandbox_image", "worker")
+        monkeypatch.setattr(sync, "create_sandbox", create)
+        monkeypatch.setattr(sync, "get_sandbox", lambda name: SimpleNamespace(destroy=lambda: self.destroyed.append(name)))
+
+
+@pytest.fixture
+def machines(monkeypatch) -> FakeSandbox:
+    pytest.importorskip("vercel.sandbox")
+    fake = FakeSandbox()
+    fake.install(monkeypatch)
+    return fake
+
+
+def _request(client) -> tuple[str, uuid.UUID]:
+    return client.post(f"/api/projects/{project(client)}/revisions", json={"spec": SPEC}).json()["id"], org_of(client)
+
+
+def _revise(revision_id: str, org: uuid.UUID, sql: str) -> None:
+    with transaction(org) as s:
+        s.execute(text(f"update revisions set {sql} where id = :id"), {"id": revision_id})
+
+
+def test_each_build_gets_its_own_machine(account, machines, monkeypatch) -> None:
+    monkeypatch.setattr(settings(), "anthropic_api_key", SecretStr("sk-secret"))
+    c = account()
+    r, org = _request(c)
+    assert machines.created[0]["name"] == f"build-{uuid.UUID(r).hex}-0" and machines.created[0]["persistent"] is False
+    env = machines.commands[0][1]["env"]
+    assert "SF_ANTHROPIC_API_KEY" not in env and "VERCEL_OIDC_TOKEN" not in env  # only what this build needs
+    c.get(f"/api/revisions/{r}")
+    assert len(machines.created) == 1 and not machines.destroyed  # watching a healthy build changes nothing
+    _revise(r, org, "state = 'done', verdict = 'pass', finished_at = now()")
+    c.get(f"/api/revisions/{r}")
+    assert machines.destroyed[0] == machines.created[0]["name"]
+
+
+def test_a_lost_machine_is_replaced_and_then_given_up(account, machines) -> None:
+    c = account()
+    r, org = _request(c)
+    _revise(r, org, "created_at = now() - interval '6 minutes'")
+    c.get(f"/api/revisions/{r}")
+    assert machines.created[-1]["name"].endswith("-1")
+    _revise(r, org, "created_at = now() - interval '30 minutes'")
+    c.get(f"/api/revisions/{r}")
+    assert len(machines.created) == 2
+    assert c.get(f"/api/revisions/{r}").json()["state"] == "error"
+
+
+def test_a_used_up_allowance_is_explained(account, machines) -> None:
+    import httpx2
+    from vercel.sandbox import SandboxApiError
+
+    machines.error = SandboxApiError(httpx2.Response(402), "Payment required")
+    c = account()
+    found = c.get(f"/api/revisions/{_request(c)[0]}").json()
+    assert found["state"] == "error" and "build time for the month" in found["error"]

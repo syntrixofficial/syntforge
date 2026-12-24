@@ -1,0 +1,6 @@
+#!/bin/sh
+# Sets up the tools and runs the build worker. Also the entry point for hosts that ignore an image's ENV and WORKDIR.
+export PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin
+export SYNTFORGE_ROUTER=/usr/local/bin/sfroute SYNTFORGE_KICAD_PYTHON=/usr/bin/python3 SYNTFORGE_TOOL_HOME=/tmp
+export CCACHE_DIR=/var/cache/ccache PYTHONUNBUFFERED=1
+cd /srv/api && exec python -m app.worker "$@"

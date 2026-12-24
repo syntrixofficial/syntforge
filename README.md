@@ -14,7 +14,7 @@ Free and open source. Turns a written device brief into a checked hardware proto
 
 ```sh
 cp .env.example .env      # set the two database passwords
-docker compose up --build # first build downloads about 6 GB of engineering tools
+docker compose up --build # first build downloads several GB of engineering tools
 ```
 
 Open http://localhost:8000 and create an account. Without `ANTHROPIC_API_KEY`, briefs are read by a simple keyword reader and design
@@ -36,7 +36,7 @@ python -m syntforge.cli build engine/examples/greenhouse-node.json -o out
 | `api/` | FastAPI service, PostgreSQL schema with row-level security, build worker |
 | `web/` | Angular 22 app |
 | `deploy/demo/` | Builds the static demo page from finished builds |
-| `docs/` | [Architecture](docs/ARCHITECTURE.md), [validation](docs/VALIDATION.md), [security](docs/SECURITY.md), [running costs](docs/COSTS.md) |
+| `docs/` | [Architecture](docs/ARCHITECTURE.md), [validation](docs/VALIDATION.md), [security](docs/SECURITY.md), [running costs](docs/COSTS.md), [running on Vercel](docs/VERCEL.md) |
 
 ## Develop
 

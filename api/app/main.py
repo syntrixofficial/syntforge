@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import text
 
+from . import launcher
 from .config import settings
 from .db import transaction
 from .routes import api
@@ -37,6 +38,10 @@ async def guard(request: Request, call_next: Callable[[Request], Awaitable[Respo
         if int(request.headers.get("content-length") or 0) > MAX_BODY:
             raise HTTPException(413, "This request is too large.")
         same_origin(request)
+        if launcher.enabled():
+            from vercel.headers import set_headers
+
+            set_headers(request.headers)  # carries the short-lived identity Vercel gives each request
         response = await call_next(request)
     except HTTPException as e:
         response = JSONResponse({"detail": e.detail}, e.status_code)

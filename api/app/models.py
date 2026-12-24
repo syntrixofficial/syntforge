@@ -99,6 +99,7 @@ class Revision(Base):
     created_by: Mapped[uuid.UUID]
     created_at: Mapped[datetime] = _now()
     finished_at: Mapped[datetime | None]
+    heartbeat_at: Mapped[datetime | None]
     approved_by: Mapped[uuid.UUID | None]
     approved_at: Mapped[datetime | None]
     approval_note: Mapped[str | None]

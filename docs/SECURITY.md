@@ -12,6 +12,8 @@
 | Customer input reaching tools | No customer text is run by a shell; names are filtered for C, SCAD and file names; tools get a minimal environment and time limits |
 | OpenSCAD can read files | Generated code is refused if it contains `include`, `use`, `import`, `surface` or leaves its block, before OpenSCAD sees it |
 | Instructions hidden in a brief | The brief is passed as data, the model has no tools, and its output must fit the spec schema |
+| Build machines on Vercel | A fresh virtual machine per build, with the database, storage and, only when needed, the Claude key; no project-wide credentials |
+| Database services that publish tables over HTTP | A migration withdraws table and function access from the public roles Supabase adds |
 | History | Audit and usage tables are insert-only for the application |
 
 ## Open before production

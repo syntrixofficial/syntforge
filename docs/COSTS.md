@@ -19,10 +19,11 @@ Without a key, briefs are read by keyword matching, and reviews and custom case 
 | Setting | Default | Effect |
 |---|---|---|
 | `MONTHLY_AI_USD` | 10 | Claude calls stop for a team that reaches this in a calendar month |
+| `MONTHLY_AI_USD_SERVER` | 0, no limit | The same for all teams together |
 | `MONTHLY_BUILDS` | 0, no limit | Builds per team and month |
 | `ALLOW_SIGNUP` | true | Set to false to accept invited people only |
 
-If you host this for the public with your own key, close sign-up or keep the limits low: anyone can create another team.
+If you host this for the public with your own key, close sign-up or set `MONTHLY_AI_USD_SERVER`: anyone can create another team.
 
 ## Why this model
 

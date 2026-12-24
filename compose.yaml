@@ -22,6 +22,7 @@ services:
       SF_ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
       SF_MONTHLY_BUILDS: ${MONTHLY_BUILDS:-0}
       SF_MONTHLY_AI_USD: ${MONTHLY_AI_USD:-10}
+      SF_MONTHLY_AI_USD_SERVER: ${MONTHLY_AI_USD_SERVER:-0}
     ports: ["127.0.0.1:8000:8000"]
     volumes: [packages:/var/lib/syntforge]
     depends_on: { migrate: { condition: service_completed_successfully } }
