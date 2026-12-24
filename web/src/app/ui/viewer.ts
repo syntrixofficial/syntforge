@@ -29,11 +29,11 @@ const CASE_COLOR = { fdm: 0x47606f, sla: 0x8c979d, mjf: 0x3b3f42 } as const;
   `,
   styles: `
     :host { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 480px; height: 100%; }
-    .stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; background: linear-gradient(#f4f7f8, #cfd9de); }
+    .stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; background: linear-gradient(#fbfaff, #e0dbf7); }
     .message { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; color: var(--muted); max-width: none; text-align: center; padding: 20px; }
     .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 9px 16px; border-top: 1px solid var(--line); }
     .slide { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; white-space: nowrap; }
-    .slide input { accent-color: var(--mask); padding: 0; border: 0; min-height: 24px; }
+    .slide input { accent-color: var(--accent); padding: 0; border: 0; min-height: 24px; }
   `,
 })
 export class Viewer {

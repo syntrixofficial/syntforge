@@ -26,7 +26,7 @@ export class Mark {
       @default { <span class="mark {{ r.verdict }}">{{ r.approved_at ? 'Released' : verdicts[r.verdict!] }}</span> }
     }
   `,
-  styles: `.busy::before { background: var(--copper); animation: pulse 1.2s ease-in-out infinite alternate; } @keyframes pulse { to { opacity: .25; } }`,
+  styles: `.busy::before { background: var(--accent); animation: pulse 1.2s ease-in-out infinite alternate; } @keyframes pulse { to { opacity: .25; } }`,
 })
 export class RevisionState {
   readonly revision = input.required<RevisionRow>();

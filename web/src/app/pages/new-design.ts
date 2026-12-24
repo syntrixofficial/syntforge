@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, ApiError } from '../api';
 import { DeviceSpec, Interpretation, SENSORS, Sensor, emptySpec } from '../models';
@@ -12,17 +12,18 @@ type Item = 'analog_inputs' | 'outputs';
   template: `
     <div class="page">
       @if (!spec()) {
-        <h1>What should the device do?</h1>
+        <h2>What should the device do?</h2>
         <p class="lead">Mention what it senses, what it switches, how it is powered and where it lives. Numbers help: voltages, currents, how often it reports, how long the battery must last.</p>
         <form (submit)="read($event)">
           <label for="brief" class="hide">Brief</label>
-          <textarea id="brief" name="brief" rows="8" minlength="10" maxlength="8000" required
+          <textarea id="brief" name="brief" rows="6" minlength="10" maxlength="8000" required
             placeholder="A battery powered monitor for a greenhouse. It reads air temperature, humidity, light and soil moisture every 5 minutes, reports over Wi-Fi, and opens a 12 V irrigation valve that draws 0.5 A. The battery should last a month. It mounts on a wall."></textarea>
           @if (error()) { <p class="notice bad" role="alert">{{ error() }}</p> }
           <div class="actions">
             <button class="primary" [disabled]="busy()">{{ busy() ? 'Reading the brief' : 'Read the brief' }}</button>
             <button type="button" class="quiet" (click)="spec.set(blank())">Fill in the spec by hand</button>
           </div>
+          <p class="fine">Your brief is sent to Claude, Anthropic's AI, to be read. Leave out personal data and secrets.</p>
         </form>
       } @else {
         @let s = spec()!;
@@ -128,12 +129,12 @@ type Item = 'analog_inputs' | 'outputs';
     </div>
   `,
   styles: `
-    .page { max-width: 940px; } h1 { margin-bottom: 14px; } .lead { font-size: 15px; } .hide { position: absolute; left: -9999px; }
-    textarea#brief { font-size: 16px; padding: 14px 16px; } .actions { display: flex; gap: 10px; margin-top: 14px; }
+    .page > form, .page > section, .page > .fine { max-width: 940px; } h1, .page > h2 { margin-bottom: 12px; } .lead { color: var(--muted); } .hide { position: absolute; left: -9999px; }
+    textarea#brief { font-size: 1.1rem; padding: 16px 18px; } .fine { margin: 18px 0 0; font-size: .92rem; color: var(--muted); } .actions { display: flex; gap: 10px; margin-top: 14px; }
     .notice h3 { margin-bottom: 6px; } .notice ul { margin: 0; padding-left: 18px; }
     .spec { display: grid; grid-template-columns: 1fr 1fr; }
     fieldset { border: 0; margin: 0; padding: 22px 24px; display: grid; gap: 14px; align-content: start; border-bottom: 1px solid var(--line); min-width: 0; }
-    fieldset:first-child { border-right: 1px solid var(--line); } legend { float: left; font: 600 20px/1.2 var(--display); color: var(--ink); padding: 0; }
+    fieldset:first-child { border-right: 1px solid var(--line); } legend { float: left; font-size: 1.25rem; font-weight: 740; font-stretch: 106%; line-height: 1.2; color: var(--ink); padding: 0; }
     legend + * { clear: both; } .full { grid-column: 1 / -1; justify-items: start; } .full > label { width: 100%; }
     .unit { display: flex; align-items: center; gap: 8px; font-weight: 400; white-space: nowrap; } .unit input { width: 110px; }
     .checks { display: flex; flex-wrap: wrap; gap: 10px 26px; } .check small { display: inline; margin-left: 4px; }
@@ -154,15 +155,17 @@ export class NewDesignPage {
   protected readonly blank = emptySpec;
   private brief = '';
   private readonly api = inject(Api);
-  private readonly session = inject(Session);
+  protected readonly session = inject(Session);
   private readonly router = inject(Router);
 
-  protected readonly canCustomize = computed(() => !!this.session.me()?.ai);
+  protected readonly canCustomize = computed(() => this.session.me()?.ai ?? true);
   protected readonly customHint = computed(() => {
-    return this.session.me()?.ai ? 'Claude writes the shape. It is only used if the case still passes every check.' : 'Needs a Claude API key on the server.';
+    return this.canCustomize() ? 'Claude writes the shape. It is only used if the case still passes every check.' : 'Needs a Claude API key on the server.';
   });
 
   constructor() {
+    effect(() => this.session.editing.set(!!this.spec()));
+    inject(DestroyRef).onDestroy(() => this.session.editing.set(false));
     queueMicrotask(async () => {
       const id = this.id();
       if (!id) return;
@@ -205,6 +208,7 @@ export class NewDesignPage {
     e.preventDefault();
     this.brief = String(new FormData(e.target as HTMLFormElement).get('brief'));
     await this.attempt(async () => {
+      await this.session.start();
       const r = await this.api.interpret(this.brief);
       this.reading.set(r);
       this.spec.set(r.spec);
@@ -215,6 +219,7 @@ export class NewDesignPage {
     e.preventDefault();
     await this.attempt(async () => {
       const s = this.spec()!;
+      await this.session.start();
       const project = this.id() ?? (await this.api.createProject(s.name, this.brief || s.summary)).id;
       await this.api.createRevision(project, s, this.feature());
       await this.router.navigate(['/designs', project]);

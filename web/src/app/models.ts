@@ -93,9 +93,17 @@ export interface Revision extends RevisionRow {
 
 export interface ProjectRow { id: string; name: string; brief: string; created_at: string; latest: RevisionRow | null }
 export interface Project { id: string; name: string; brief: string; revisions: RevisionRow[] }
-export interface Me { name: string; email: string; role: Role; organization: string; ai: boolean }
+export type AccountStatus = 'guest' | 'pending' | 'approved' | 'declined' | 'active';
+export interface Me { name: string; email: string; role: Role; organization: string; status: AccountStatus; ai: boolean }
+export interface Site {
+  operator: string; guests: boolean; sign_up: boolean; approval: boolean;
+  guest_daily_ai_usd: number; guest_daily_builds: number; daily_ai_usd: number;
+}
+export interface SessionInfo { me: Me | null; site: Site }
+export interface SignupRequest { name: string; email: string; organization: string; asked_at: string; decision: 'approved' | 'declined' | null }
 export interface Usage {
-  builds: number; builds_limit: number | null; resets_at: string; ai_cost_usd: number; ai_limit_usd: number | null;
+  builds: number; builds_limit: number | null; builds_period: 'day' | 'month'; builds_reset_at: string;
+  ai_cost_usd: number; ai_limit_usd: number | null; ai_period: 'day' | 'month'; ai_reset_at: string;
   ai: { kind: string; effort: string; calls: number; input_tokens: number; output_tokens: number; cost_usd: number }[];
 }
 export interface Team {

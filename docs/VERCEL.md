@@ -29,6 +29,31 @@ Services and daemons are in beta at Vercel. The `worker` daemon is declared with
 | `ANTHROPIC_API_KEY` | Optional. Store it as a sensitive variable |
 | `SF_MONTHLY_AI_USD_SERVER` | The most that all teams together may spend on Claude in a month |
 
+## Inside a page of another site
+
+Any page can host the app if its server forwards one path to this project:
+
+1. Forward `/syntforge/*` to this project's address, dropping the prefix. On Vercel that is a rewrite in the other project's `vercel.json`.
+2. Put `<app-root data-base="/syntforge"></app-root>` and `<script type="module" src="/syntforge/embed.js"></script>` in the page, and load the
+   Archivo font there. The app's styles stay inside `app-root`.
+3. Set `SF_PUBLIC_ORIGIN` to that site, `SF_APP_URL` to the full address of the page and `SF_COOKIE_PATH` to `/syntforge`. This project's own address
+   then redirects to the page.
+
+Vercel hands the visitor's real address through such a rewrite and replaces faked headers, so the limits per network address keep working. Check this
+if you use another proxy.
+
+## Guests and approval
+
+| Variable | Value |
+|---|---|
+| `SF_ALLOW_GUESTS` | `true` to let people design without an account |
+| `SF_REQUIRE_APPROVAL` | `true` to approve new accounts by hand |
+| `SF_MAIL_URL`, `SF_MAIL_TOKEN` | Needed for approval: an endpoint that sends the emails, and the token it expects |
+| `SF_OPERATOR` | Your name, shown where people ask for an account |
+
+The endpoint receives JSON by POST with `Authorization: Bearer <token>` and answers 200 once the mail is accepted. It gets
+`{"kind": "request", "name", "email", "organization", "link"}` for the administrator and `{"kind": "approved", "to", "name", "link"}` for the applicant.
+
 ## What to expect
 
 An ESP32 design takes about three and a half minutes of processor time, an ATmega design less. The Hobby plan includes five hours of sandbox processor

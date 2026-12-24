@@ -4,13 +4,13 @@ SyntForge is free. Running it costs whoever hosts it a server and, if switched o
 
 ## Claude, per design
 
-Estimates. No live API call has been made yet; the Account page shows real figures once you add a key. Opus 5.6 costs $4 per million input tokens and
-$20 per million output tokens [1].
+Measured on a few live calls in December 2026; the Account page shows your own figures. Opus 5.6 costs $4 per million input tokens and $20 per million
+output tokens [1].
 
-| Item | Assumption | Cost |
-|---|---|---|
-| Reading a brief, medium effort | 2,500 tokens in, 4,000 out | $0.09 |
-| Design review, high effort | 10,000 in, 8,000 out | $0.20 |
+| Item | Cost |
+|---|---|
+| Reading a brief, medium effort | about $0.03 |
+| Design review, high effort | about $0.12 |
 
 Without a key, briefs are read by keyword matching, and reviews and custom case features are off. Every check still runs.
 
@@ -18,12 +18,24 @@ Without a key, briefs are read by keyword matching, and reviews and custom case 
 
 | Setting | Default | Effect |
 |---|---|---|
+| `DAILY_AI_USD` | 0, no limit | Claude calls stop for a team that reaches this in a day (UTC) |
 | `MONTHLY_AI_USD` | 10 | Claude calls stop for a team that reaches this in a calendar month |
-| `MONTHLY_AI_USD_SERVER` | 0, no limit | The same for all teams together |
+| `MONTHLY_AI_USD_SERVER` | 0, no limit | The same for everyone together, guests included |
 | `MONTHLY_BUILDS` | 0, no limit | Builds per team and month |
 | `ALLOW_SIGNUP` | true | Set to false to accept invited people only |
+| `REQUIRE_APPROVAL` | false | New accounts keep guest limits until someone approves them by email |
+| `ALLOW_GUESTS` | false | Lets people design without an account |
+| `GUEST_DAILY_AI_USD` | 10 | Claude spending a day for all guests on one network address |
+| `GUEST_DAILY_BUILDS` | 5 | Builds a day for all guests on one network address |
 
-If you host this for the public with your own key, close sign-up or set `MONTHLY_AI_USD_SERVER`: anyone can create another team.
+On Vercel these take the prefix `SF_`.
+
+If you host this for the public with your own key, set `MONTHLY_AI_USD_SERVER`. Daily limits hold back one network or one account, but people can use
+several networks, so only the limit for everyone together caps your bill.
+
+A running call sets aside $0.15 (brief), $0.40 (review) or $0.60 (custom case feature) until its real cost is known. Calls sent at the same time
+therefore cannot pass a limit together, and the last cents of a limit may stay unused. A single call can cost more than it set aside, so treat the
+limits as accurate to about a dollar.
 
 ## Why this model
 

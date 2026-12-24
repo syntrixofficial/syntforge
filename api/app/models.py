@@ -25,6 +25,8 @@ class Organization(Base):
     __tablename__ = "organizations"
     id: Mapped[uuid.UUID] = _id()
     name: Mapped[str]
+    status: Mapped[str] = mapped_column(default="active")  # guest, pending, approved (email not confirmed yet), declined or active
+    client: Mapped[str | None]
     created_at: Mapped[datetime] = _now()
 
 
@@ -72,6 +74,31 @@ class Invitation(Base):
     accepted_at: Mapped[datetime | None]
 
 
+class SignupRequest(Base):
+    __tablename__ = "signup_requests"
+    id: Mapped[uuid.UUID] = _id()
+    org_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    client: Mapped[str | None]
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    confirm_hash: Mapped[str | None] = mapped_column(unique=True)
+    mailed_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _now()
+    expires_at: Mapped[datetime]
+    decision: Mapped[str | None]
+    decided_at: Mapped[datetime | None]
+
+
+class AIHold(Base):
+    __tablename__ = "ai_holds"
+    id: Mapped[uuid.UUID] = _id()
+    org_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    client: Mapped[str | None]
+    revision_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("revisions.id", ondelete="CASCADE"))
+    usd: Mapped[float] = mapped_column(Numeric(12, 6))
+    expires_at: Mapped[datetime]
+
+
 class Project(Base):
     __tablename__ = "projects"
     id: Mapped[uuid.UUID] = _id()
@@ -103,6 +130,7 @@ class Revision(Base):
     approved_by: Mapped[uuid.UUID | None]
     approved_at: Mapped[datetime | None]
     approval_note: Mapped[str | None]
+    client: Mapped[str | None]
 
 
 class UsageEvent(Base):
@@ -115,6 +143,7 @@ class UsageEvent(Base):
     input_tokens: Mapped[int] = mapped_column(default=0)
     output_tokens: Mapped[int] = mapped_column(default=0)
     cost_usd: Mapped[float] = mapped_column(Numeric(12, 6), default=0)
+    client: Mapped[str | None]
     at: Mapped[datetime] = _now()
 
 
