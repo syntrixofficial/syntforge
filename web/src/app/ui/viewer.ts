@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { Api } from '../api';
-import { Revision } from '../models';
+import { EXAMPLE, Revision } from '../models';
 
 const CASE_COLOR = { fdm: 0x47606f, sla: 0x8c979d, mjf: 0x3b3f42 } as const;
 
@@ -15,8 +15,10 @@ const CASE_COLOR = { fdm: 0x47606f, sla: 0x8c979d, mjf: 0x3b3f42 } as const;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stage" #stage>
-      @if (message(); as m) { <p class="message" role="status">{{ m }}</p> }
+      @if (picture(); as src) { <img class="still" [src]="src" alt="The case with its lid lifted and the board inside" /> }
+      @if (message(); as m) { <p class="message" [class.low]="picture()" role="status">{{ m }}</p> }
     </div>
+    @if (!picture()) {
     <div class="bar">
       <label class="slide">Open the case
         <input type="range" min="0" max="100" [value]="open() * 100" (input)="open.set(+$any($event.target).value / 100)" />
@@ -26,11 +28,13 @@ const CASE_COLOR = { fdm: 0x47606f, sla: 0x8c979d, mjf: 0x3b3f42 } as const;
       <label class="check"><input type="checkbox" [checked]="showBase()" (change)="showBase.set($any($event.target).checked)" /> Base</label>
       <button type="button" class="quiet" (click)="frame()">Reset view</button>
     </div>
+    }
   `,
   styles: `
     :host { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 480px; height: 100%; }
     .stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; background: linear-gradient(#fbfaff, #e0dbf7); }
     .message { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; color: var(--muted); max-width: none; text-align: center; padding: 20px; }
+    .still { display: block; width: 100%; height: 100%; object-fit: contain; } .message.low { inset: auto 0 0; padding: 12px; }
     .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 9px 16px; border-top: 1px solid var(--line); }
     .slide { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; white-space: nowrap; }
     .slide input { accent-color: var(--accent); padding: 0; border: 0; min-height: 24px; }
@@ -39,6 +43,7 @@ const CASE_COLOR = { fdm: 0x47606f, sla: 0x8c979d, mjf: 0x3b3f42 } as const;
 export class Viewer {
   readonly revision = input.required<Revision>();
   protected readonly message = signal('Loading the model');
+  protected readonly picture = signal('');
   protected readonly open = signal(0.45);
   protected readonly showLid = signal(true);
   protected readonly showBoard = signal(true);
@@ -77,7 +82,9 @@ export class Viewer {
     try {
       this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     } catch {
-      this.message.set('This browser cannot show 3D. The STL and STEP files are in the Files tab.');
+      const id = this.revision().id;
+      if (id.startsWith(EXAMPLE)) this.picture.set(this.api.picture(id));
+      this.message.set(this.picture() ? 'This browser cannot turn the model in 3D, so this is a picture of it.' : 'This browser cannot show 3D. The STL and STEP files are in the Files tab.');
       return;
     }
     const r = this.renderer;

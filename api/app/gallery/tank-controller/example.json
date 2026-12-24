@@ -1,0 +1,597 @@
+{
+ "brief": "A 12 V powered controller for a water tank. It reads a level input up to 10 V and a flow input up to 5 V, switches a 2 A pump and a 1 A valve, and reports over Wi-Fi every 10 seconds. It mounts on a wall.",
+ "spec": {
+  "schema_version": 1,
+  "name": "Tank Controller",
+  "summary": "Mains-adapter powered controller for a water tank: level and flow inputs, pump and valve outputs.",
+  "mcu": null,
+  "connectivity": "wifi-mqtt",
+  "power": "dc-12v",
+  "battery_mah": null,
+  "sensors": [
+   "temperature"
+  ],
+  "analog_inputs": [
+   {
+    "name": "level",
+    "max_volts": 10.0
+   },
+   {
+    "name": "flow",
+    "max_volts": 5.0
+   }
+  ],
+  "outputs": [
+   {
+    "name": "pump",
+    "volts": 12.0,
+    "amps": 2.0
+   },
+   {
+    "name": "valve",
+    "volts": 12.0,
+    "amps": 1.0
+   }
+  ],
+  "status_led": true,
+  "user_button": false,
+  "sample_interval_s": 10,
+  "min_battery_days": null,
+  "ambient_max_c": 40.0,
+  "enclosure": {
+   "process": "mjf",
+   "mount": "wall",
+   "wall_mm": 2.4,
+   "corner_radius_mm": 6.0,
+   "max_size_mm": null
+  }
+ },
+ "report": {
+  "verdict": "pass",
+  "summary": {
+   "parts": 44,
+   "nets": 26,
+   "controller": "ESP32-C3-WROOM-02",
+   "pins": {
+    "ADC_LEVEL": "IO0",
+    "ADC_FLOW": "IO1",
+    "I2C_SDA": "IO6",
+    "I2C_SCL": "IO7",
+    "OUT_PUMP": "IO10",
+    "OUT_VALVE": "IO5",
+    "STATUS_LED_N": "IO8",
+    "UART_TX": "IO21",
+    "UART_RX": "IO20"
+   },
+   "board_mm": [
+    92,
+    40
+   ],
+   "routing": [
+    "scale 1: 92 x 40 mm, 0 unrouted, 0 DRC errors"
+   ],
+   "case_mm": [
+    134.2,
+    46.4,
+    24.4
+   ],
+   "case_mass_g": 38,
+   "board_in_case": {
+    "x": 0,
+    "y": 40,
+    "z": 5.4
+   },
+   "lid_lift_z": 22.0
+  },
+  "timings_s": {
+   "circuit": 0.0,
+   "board": 25.3,
+   "enclosure": 22.9,
+   "firmware": 117.2
+  },
+  "checks": [
+   {
+    "id": "net-single",
+    "domain": "electrical",
+    "title": "No dangling nets",
+    "status": "pass",
+    "detail": "Every net joins at least two pins.",
+    "measured": "0 dangling",
+    "limit": "0",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "decoupling",
+    "domain": "electrical",
+    "title": "Every IC has its own decoupling capacitor",
+    "status": "pass",
+    "detail": "3 capacitors assigned to 2 ICs.",
+    "measured": "",
+    "limit": "",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "reg-current",
+    "domain": "electrical",
+    "title": "3.3 V supply covers peak demand with margin",
+    "status": "pass",
+    "detail": "R-78E3.3-0.5 supplies 500 mA. Peak demand is 337 mA; the rule asks for 20% headroom.",
+    "measured": "404 mA with margin",
+    "limit": "500 mA",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "reg-thermal",
+    "domain": "electrical",
+    "title": "Regulator stays within its temperature rating",
+    "status": "pass",
+    "detail": "Converter module loses 84 mW on average; rated for 85 C ambient at reduced load.",
+    "measured": "50 C case air",
+    "limit": "70 C",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "surge",
+    "domain": "electrical",
+    "title": "Surge clamp protects the regulator",
+    "status": "pass",
+    "detail": "SMAJ16A clamps below the module's absolute maximum input, and stands off the 16 V top of the input range.",
+    "measured": "26 V clamp",
+    "limit": "28 V",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "input-fuse",
+    "domain": "electrical",
+    "title": "Input fuse carries the electronics when warm",
+    "status": "pass",
+    "detail": "F1 750mA feeds only the 3.3 V supply. Its hold current falls with temperature. Switched loads do not run through it: each has its own supply terminal, which this board does not fuse.",
+    "measured": "154 mA",
+    "limit": "590 mA at 50 C",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "i2c-address",
+    "domain": "electrical",
+    "title": "No I2C address conflicts",
+    "status": "pass",
+    "detail": "TMP102 0x48",
+    "measured": "",
+    "limit": "",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "i2c-rise",
+    "domain": "electrical",
+    "title": "I2C rise time at 400 kHz",
+    "status": "pass",
+    "detail": "4.7k pull-ups into 40 pF (pin maximums plus 20 pF of track).",
+    "measured": "159 ns",
+    "limit": "300 ns",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "i2c-sink",
+    "domain": "electrical",
+    "title": "I2C pull-up current",
+    "status": "pass",
+    "detail": "Any device must be able to pull the line low.",
+    "measured": "0.6 mA",
+    "limit": "3 mA",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "sensor-supply",
+    "domain": "electrical",
+    "title": "Sensor supply voltages",
+    "status": "pass",
+    "detail": "All sensors are specified for 3.3 V operation.",
+    "measured": "",
+    "limit": "",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "adc-level",
+    "domain": "electrical",
+    "title": "Input 'level' stays in the converter's range",
+    "status": "pass",
+    "detail": "Divider 36k / 10k at 10 V. Resolution at the terminal is about 2.8 mV.",
+    "measured": "2.17 V",
+    "limit": "2.5 V",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "adc-power-level",
+    "domain": "electrical",
+    "title": "Input 'level' resistor dissipation",
+    "status": "pass",
+    "detail": "0603 resistors are rated for 100 mW; the rule allows half.",
+    "measured": "1.7 mW",
+    "limit": "50 mW",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "adc-flow",
+    "domain": "electrical",
+    "title": "Input 'flow' stays in the converter's range",
+    "status": "pass",
+    "detail": "Divider 12k / 10k at 5 V. Resolution at the terminal is about 1.3 mV.",
+    "measured": "2.27 V",
+    "limit": "2.5 V",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "adc-power-flow",
+    "domain": "electrical",
+    "title": "Input 'flow' resistor dissipation",
+    "status": "pass",
+    "detail": "0603 resistors are rated for 100 mW; the rule allows half.",
+    "measured": "0.6 mW",
+    "limit": "50 mW",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "load-voltage-pump",
+    "domain": "electrical",
+    "title": "Output 'pump' voltage margin",
+    "status": "pass",
+    "detail": "Switch rating against load voltage with 20% margin. The flyback diode clamps inductive loads.",
+    "measured": "14.4 V",
+    "limit": "30 V",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "load-thermal-pump",
+    "domain": "electrical",
+    "title": "Output 'pump' switch temperature",
+    "status": "pass",
+    "detail": "2 A through 48 mOhm, raised 40% for temperature: 269 mW.",
+    "measured": "84 C",
+    "limit": "125 C",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "load-voltage-valve",
+    "domain": "electrical",
+    "title": "Output 'valve' voltage margin",
+    "status": "pass",
+    "detail": "Switch rating against load voltage with 20% margin. The flyback diode clamps inductive loads.",
+    "measured": "14.4 V",
+    "limit": "30 V",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "load-thermal-valve",
+    "domain": "electrical",
+    "title": "Output 'valve' switch temperature",
+    "status": "pass",
+    "detail": "1 A through 48 mOhm, raised 40% for temperature: 67 mW.",
+    "measured": "58 C",
+    "limit": "125 C",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "load-supply",
+    "domain": "electrical",
+    "title": "Loads have a supply path of their own",
+    "status": "pass",
+    "detail": "Terminal 1 takes the load supply, terminal 3 its ground (pump 2 A, valve 1 A). Fit a fuse for that current in the wiring; the board has none there.",
+    "measured": "0 shared",
+    "limit": "0",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "led-led_a",
+    "domain": "electrical",
+    "title": "Indicator current through R15",
+    "status": "pass",
+    "detail": "Enough to see indoors, gentle on the battery.",
+    "measured": "1.3 mA",
+    "limit": "0.5 to 5 mA",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "pin-unique",
+    "domain": "electrical",
+    "title": "Each controller pin has one job",
+    "status": "pass",
+    "detail": "ADC_LEVEL on IO0, ADC_FLOW on IO1, I2C_SDA on IO6, I2C_SCL on IO7, OUT_PUMP on IO10, OUT_VALVE on IO5, STATUS_LED_N on IO8, UART_TX on IO21, UART_RX on IO20",
+    "measured": "",
+    "limit": "",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "straps",
+    "domain": "electrical",
+    "title": "Boot strapping pins are safe",
+    "status": "pass",
+    "detail": "IO2, IO8 and IO9 are pulled high and no external signal can pull them low at reset.",
+    "measured": "",
+    "limit": "",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "erc",
+    "domain": "electrical",
+    "title": "KiCad electrical rules check",
+    "status": "pass",
+    "detail": "No errors or warnings.",
+    "measured": "0 errors, 0 warnings",
+    "limit": "0 errors",
+    "tool": "KiCad 9 ERC"
+   },
+   {
+    "id": "netlist",
+    "domain": "electrical",
+    "title": "Drawn schematic matches the intended circuit",
+    "status": "pass",
+    "detail": "KiCad's own netlist, read back from the drawing, has the same 26 nets and 113 pin connections.",
+    "measured": "0 differences",
+    "limit": "0",
+    "tool": "KiCad 9 netlist"
+   },
+   {
+    "id": "drc",
+    "domain": "board",
+    "title": "KiCad design rules check",
+    "status": "pass",
+    "detail": "Clearances, widths, holes, courtyards and copper keepouts are clean at 0.15 mm rules.",
+    "measured": "0 errors",
+    "limit": "0 errors",
+    "tool": "KiCad 9 DRC"
+   },
+   {
+    "id": "routed",
+    "domain": "board",
+    "title": "Every connection is routed",
+    "status": "pass",
+    "detail": "39 vias, 625 mm of track on two layers.",
+    "measured": "0 open",
+    "limit": "0",
+    "tool": "KiCad 9 DRC"
+   },
+   {
+    "id": "parity",
+    "domain": "board",
+    "title": "Board matches the schematic",
+    "status": "pass",
+    "detail": "Every footprint, value and pad net agrees.",
+    "measured": "0 differences",
+    "limit": "0",
+    "tool": "KiCad 9 DRC"
+   },
+   {
+    "id": "track-supply",
+    "domain": "board",
+    "title": "3.3 V track width",
+    "status": "pass",
+    "detail": "IPC-2221, 337 mA peak, 1 oz outer copper, 10 C rise.",
+    "measured": "0.25 mm",
+    "limit": "0.07 mm",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "track-pump",
+    "domain": "board",
+    "title": "Output 'pump' track width",
+    "status": "pass",
+    "detail": "IPC-2221, 2 A, 1 oz outer copper, 10 C rise.",
+    "measured": "0.80 mm",
+    "limit": "0.78 mm",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "track-valve",
+    "domain": "board",
+    "title": "Output 'valve' track width",
+    "status": "pass",
+    "detail": "IPC-2221, 1 A, 1 oz outer copper, 10 C rise.",
+    "measured": "0.80 mm",
+    "limit": "0.30 mm",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "climate-tmp102",
+    "domain": "board",
+    "title": "TMP102 is away from heat sources",
+    "status": "pass",
+    "detail": "Nearest is ESP32-C3-WROOM-02. ",
+    "measured": "26 mm",
+    "limit": "15 mm",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "heights",
+    "domain": "board",
+    "title": "Component heights match their 3D models",
+    "status": "pass",
+    "detail": "37 of 44 parts have a model. Without one: 750mA, 9-16 V DC, UART, flow, level, pump, valve.",
+    "measured": "0 taller than listed",
+    "limit": "0",
+    "tool": "KiCad 9 3D models"
+   },
+   {
+    "id": "solid-base",
+    "domain": "enclosure",
+    "title": "Base is one closed solid",
+    "status": "pass",
+    "detail": "4740 triangles, 24.7 cm3, about 25 g in MJF, PA12.",
+    "measured": "1 body",
+    "limit": "1 watertight body",
+    "tool": "OpenSCAD and trimesh"
+   },
+   {
+    "id": "wall-base",
+    "domain": "enclosure",
+    "title": "Base wall thickness",
+    "status": "pass",
+    "detail": "6,000 rays cast through the part. 0.0% of the surface is thinner than the MJF, PA12 minimum.",
+    "measured": "2.04 mm at 1st percentile",
+    "limit": "0.7 mm",
+    "tool": "trimesh ray casting"
+   },
+   {
+    "id": "solid-lid",
+    "domain": "enclosure",
+    "title": "Lid is one closed solid",
+    "status": "pass",
+    "detail": "6948 triangles, 12.7 cm3, about 13 g in MJF, PA12.",
+    "measured": "1 body",
+    "limit": "1 watertight body",
+    "tool": "OpenSCAD and trimesh"
+   },
+   {
+    "id": "wall-lid",
+    "domain": "enclosure",
+    "title": "Lid wall thickness",
+    "status": "pass",
+    "detail": "6,000 rays cast through the part. 0.4% of the surface is thinner than the MJF, PA12 minimum.",
+    "measured": "1.40 mm at 1st percentile",
+    "limit": "0.7 mm",
+    "tool": "trimesh ray casting"
+   },
+   {
+    "id": "fit-lid",
+    "domain": "enclosure",
+    "title": "Base and lid do not collide when assembled",
+    "status": "pass",
+    "detail": "Boolean intersection of the closed assembly.",
+    "measured": "0.00 mm3",
+    "limit": "0.5 mm3",
+    "tool": "Manifold solid modeller"
+   },
+   {
+    "id": "fit-parts",
+    "domain": "enclosure",
+    "title": "Every component clears the case",
+    "status": "pass",
+    "detail": "44 parts modelled at full height and intersected with both halves.",
+    "measured": "1.2 mm least headroom",
+    "limit": "no overlap",
+    "tool": "Manifold solid modeller"
+   },
+   {
+    "id": "fit-board",
+    "domain": "enclosure",
+    "title": "Board drops into the base",
+    "status": "pass",
+    "detail": "92 x 40 mm board with 0.8 mm all round.",
+    "measured": "0.00 mm3 overlap",
+    "limit": "0.2 mm3",
+    "tool": "Manifold solid modeller"
+   },
+   {
+    "id": "access-terminals",
+    "domain": "enclosure",
+    "title": "A screwdriver reaches every terminal",
+    "status": "pass",
+    "detail": "3.5 mm blade swept down through the closed lid to 12 screws.",
+    "measured": "0.00 mm3 blocked",
+    "limit": "0",
+    "tool": "Manifold solid modeller"
+   },
+   {
+    "id": "stack-clamp",
+    "domain": "enclosure",
+    "title": "Lid closes on the board",
+    "status": "pass",
+    "detail": "Below zero the lid posts touch the board before the seam closes. Above the limit the board rattles. Nominal 0.36 mm; contributors: standoff height 0.18, board thickness 0.16, lid post length 0.18, wall height 0.18. Worst case -0.34 to +1.06 mm. Expected yield 99.90%.",
+    "measured": "+0.01 to +0.71 mm",
+    "limit": "+0.00 to +1.08 mm",
+    "tool": "Root-sum-square, 3 sigma"
+   },
+   {
+    "id": "stack-lip",
+    "domain": "enclosure",
+    "title": "Lid lip fits inside the walls",
+    "status": "pass",
+    "detail": "Gap on each side. Below the limit the lid must be forced or sanded. Nominal 0.28 mm; contributors: base opening, per side 0.09, lid lip, per side 0.09. Worst case +0.10 to +0.46 mm. Expected yield 99.99%.",
+    "measured": "+0.15 to +0.41 mm",
+    "limit": "+0.05 to +0.60 mm",
+    "tool": "Root-sum-square, 3 sigma"
+   },
+   {
+    "id": "stack-screw",
+    "domain": "enclosure",
+    "title": "Screws pass through both holes",
+    "status": "pass",
+    "detail": "The lid can shift inside its lip gap, which adds to the radial screw clearance. Nominal 0.48 mm; contributors: base hole position 0.18, lid insert position 0.18. Worst case +0.12 to +0.84 mm. Expected yield 99.99%.",
+    "measured": "+0.23 to +0.73 mm",
+    "limit": "above 0.00 mm",
+    "tool": "Root-sum-square, 3 sigma"
+   },
+   {
+    "id": "screw-engagement",
+    "domain": "enclosure",
+    "title": "Screw engagement in the inserts",
+    "status": "pass",
+    "detail": "M2.5 x 10 screws from below, through the base and board, into 4 mm heat-set inserts.",
+    "measured": "4.0 mm",
+    "limit": "3 mm",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "bed",
+    "domain": "enclosure",
+    "title": "Parts fit the build volume",
+    "status": "pass",
+    "detail": "Typical MJF, PA12 machine.",
+    "measured": "134 x 46 x 24 mm",
+    "limit": "380 x 284 x 380",
+    "tool": "SyntForge rules"
+   },
+   {
+    "id": "host-tests",
+    "domain": "firmware",
+    "title": "Driver and logic tests",
+    "status": "pass",
+    "detail": "The shipped drivers run against simulated sensors, including the Bosch and Sensirion datasheet examples, bad checksums and missing devices.",
+    "measured": "37 checks, 0 failures",
+    "limit": "0 failures",
+    "tool": "g++ with address and undefined-behaviour sanitizers"
+   },
+   {
+    "id": "static",
+    "domain": "firmware",
+    "title": "Static analysis",
+    "status": "pass",
+    "detail": "No defects, portability or performance findings.",
+    "measured": "0 findings",
+    "limit": "0",
+    "tool": "cppcheck"
+   },
+   {
+    "id": "build",
+    "domain": "firmware",
+    "title": "Firmware builds without warnings",
+    "status": "pass",
+    "detail": "ESP32-C3, ESP-IDF v5.5.1, all warnings in application code are errors.",
+    "measured": "0 warnings",
+    "limit": "0 warnings",
+    "tool": "ESP-IDF"
+   },
+   {
+    "id": "flash",
+    "domain": "firmware",
+    "title": "Program memory",
+    "status": "pass",
+    "detail": "Against the application partition, with 10% kept free.",
+    "measured": "933 KB",
+    "limit": "1350 KB",
+    "tool": "ESP-IDF"
+   },
+   {
+    "id": "simulation",
+    "domain": "firmware",
+    "title": "Binary boots in emulation",
+    "status": "pass",
+    "detail": "A test build with the analog reading stubbed starts and reports without crashing. The emulator has no I2C sensors, so readings come back as null, which is the intended fault handling: {\"seq\":1,\"board_c\":null,\"level_mv\":8740,\"flow_mv\":4180,\"pump\":0,\"valve\":0}",
+    "measured": "3 console messages",
+    "limit": "2 or more, no crash",
+    "tool": "Espressif QEMU"
+   }
+  ]
+ },
+ "review": null,
+ "date": "2026-12-24"
+}

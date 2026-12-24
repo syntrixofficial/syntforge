@@ -16,6 +16,7 @@ from sqlalchemy import text
 from . import launcher
 from .config import settings
 from .db import transaction
+from .examples import examples
 from .routes import api
 from .security import same_origin
 
@@ -74,6 +75,7 @@ def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
+app.include_router(examples)
 app.include_router(api)
 
 if settings().web_dir:

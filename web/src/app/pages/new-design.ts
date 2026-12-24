@@ -3,12 +3,13 @@ import { Router, RouterLink } from '@angular/router';
 import { Api, ApiError } from '../api';
 import { DeviceSpec, Interpretation, SENSORS, Sensor, emptySpec } from '../models';
 import { Session } from '../session';
+import { Examples } from '../ui/examples';
 
 type Item = 'analog_inputs' | 'outputs';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, Examples],
   template: `
     <div class="page">
       @if (!spec()) {
@@ -27,7 +28,7 @@ type Item = 'analog_inputs' | 'outputs';
         </form>
       } @else {
         @let s = spec()!;
-        <h1>{{ id() ? 'New revision of ' + s.name : 'Confirm the spec' }}</h1>
+        <h1>{{ id() ? 'New revision of ' + s.name : from() ? 'Start from an example' : 'Confirm the spec' }}</h1>
         @if (reading(); as r) {
           @if (r.unsupported.length) {
             <section class="notice bad">
@@ -122,11 +123,12 @@ type Item = 'analog_inputs' | 'outputs';
           <footer class="full">
             @if (error()) { <p class="notice bad" role="alert">{{ error() }}</p> }
             <button class="primary" [disabled]="busy()">{{ busy() ? 'Sending' : 'Build and check' }}</button>
-            @if (id()) { <a class="button quiet" [routerLink]="['/designs', id()]">Cancel</a> } @else { <button type="button" class="quiet" (click)="spec.set(null)">Back to the brief</button> }
+            @if (id()) { <a class="button quiet" [routerLink]="['/designs', id()]">Cancel</a> } @else { @if (from()) { <a class="button quiet" [routerLink]="['/examples', from()]">Back to the example</a> } @else { <button type="button" class="quiet" (click)="spec.set(null)">Back to the brief</button> } }
           </footer>
         </form>
       }
     </div>
+    @if (!spec() && !api.demo) { <app-examples /> }
   `,
   styles: `
     .page > form, .page > section, .page > .fine { max-width: 940px; } h1, .page > h2 { margin-bottom: 12px; } .lead { color: var(--muted); } .hide { position: absolute; left: -9999px; }
@@ -145,6 +147,8 @@ type Item = 'analog_inputs' | 'outputs';
 })
 export class NewDesignPage {
   readonly id = input<string>();
+  /** An example whose spec becomes the start of a new design. */
+  readonly from = input<string>();
   protected readonly spec = signal<DeviceSpec | null>(null);
   protected readonly reading = signal<Interpretation | null>(null);
   protected readonly feature = signal('');
@@ -154,7 +158,7 @@ export class NewDesignPage {
   protected readonly cells = [500, 1000, 2000];
   protected readonly blank = emptySpec;
   private brief = '';
-  private readonly api = inject(Api);
+  protected readonly api = inject(Api);
   protected readonly session = inject(Session);
   private readonly router = inject(Router);
 
@@ -167,10 +171,16 @@ export class NewDesignPage {
     effect(() => this.session.editing.set(!!this.spec()));
     inject(DestroyRef).onDestroy(() => this.session.editing.set(false));
     queueMicrotask(async () => {
-      const id = this.id();
-      if (!id) return;
+      const id = this.id(), from = this.from();
+      if (!id && !from) return;
       try {
-        const p = await this.api.project(id);
+        if (from) {
+          const example = await this.api.project(from);
+          this.brief = example.brief;
+          this.spec.set((await this.api.revision(from)).spec);
+          return;
+        }
+        const p = await this.api.project(id!);
         this.spec.set(p.revisions.length ? (await this.api.revision(p.revisions[0].id)).spec : emptySpec());
       } catch (e) {
         this.error.set((e as Error).message);

@@ -16,6 +16,8 @@ export const routes: Routes = [
   // brings the 3D viewer with it, so it is only fetched when a design is opened
   { path: 'designs/:id', loadComponent: () => import('./pages/design').then((m) => m.DesignPage), canActivate: [signedIn], title: 'Design, SyntForge' },
   { path: 'designs/:id/new-revision', component: NewDesignPage, canActivate: [signedIn], title: 'New revision, SyntForge' },
+  { path: 'examples/:id', loadComponent: () => import('./pages/design').then((m) => m.DesignPage), title: 'Example design, SyntForge' },
+  { path: 'start/:from', component: NewDesignPage, canActivate: [mayWrite], title: 'New design, SyntForge' },
   { path: 'account', component: AccountPage, canActivate: [signedIn], title: 'Account, SyntForge' },
   { path: '**', redirectTo: '' },
 ];

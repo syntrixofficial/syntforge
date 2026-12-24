@@ -4,11 +4,12 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { ProjectRow } from '../models';
 import { Session } from '../session';
+import { Examples } from '../ui/examples';
 import { RevisionState } from '../ui/mark';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DatePipe, RevisionState],
+  imports: [RouterLink, DatePipe, RevisionState, Examples],
   template: `
     <div class="page">
       <div class="top"><h1>{{ session.approved() || api.demo ? 'Designs' : 'Your designs' }}</h1>@if (session.canEdit()) { <a class="button primary" routerLink="/">New design</a> }</div>
@@ -36,6 +37,7 @@ import { RevisionState } from '../ui/mark';
         </ul>
       }
     </div>
+    <app-examples />
   `,
   styles: `
     .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; } .lead { margin-bottom: 22px; color: var(--muted); }

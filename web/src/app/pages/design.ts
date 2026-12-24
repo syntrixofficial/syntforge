@@ -2,7 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
-import { Check, PackageFile, Project, Revision, STAGES, Status, VERDICTS } from '../models';
+import { Check, EXAMPLE, PackageFile, Project, Revision, STAGES, Status, VERDICTS } from '../models';
 import { Session } from '../session';
 
 import { Viewer } from '../ui/viewer';
@@ -21,7 +21,7 @@ const RANK: Record<Status, number> = { fail: 0, skip: 1, warn: 2, pass: 3 };
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, DatePipe, DecimalPipe, Viewer],
   template: `
-    @if (error()) { <div class="page"><p class="notice bad" role="alert">{{ error() }}</p><a routerLink="/designs">Back to designs</a></div> }
+    @if (error()) { <div class="page"><p class="notice bad" role="alert">{{ error() }}</p><a [routerLink]="example() ? '/' : '/designs'">{{ example() ? 'Back to SyntForge' : 'Back to designs' }}</a></div> }
     @if (project(); as p) {
       <div class="frame">
         <div class="heading">
@@ -32,11 +32,13 @@ const RANK: Record<Status, number> = { fail: 0, skip: 1, warn: 2, pass: 3 };
             </label>
           }
           <div class="act">
-            @if (session.canEdit() && !api.demo) { <a class="button" [routerLink]="['/designs', p.id, 'new-revision']">Change and rebuild</a> }
+            @if (example()) { <a class="button" [routerLink]="['/start', p.id]">Start from this design</a> }
+            @else if (session.canEdit() && !api.demo) { <a class="button" [routerLink]="['/designs', p.id, 'new-revision']">Change and rebuild</a> }
             @if (download(); as url) { <a class="button primary" [href]="url" download>Download package</a> }
           </div>
         </div>
 
+        @if (example()) { <p class="brief"><strong>Example.</strong> {{ p.brief }}</p> }
         @if (revision(); as r) {
           @if (r.state === 'queued' || r.state === 'running') {
             <section class="sheet progress" aria-live="polite">
@@ -54,7 +56,7 @@ const RANK: Record<Status, number> = { fail: 0, skip: 1, warn: 2, pass: 3 };
                 </div>
                 <div class="panel" role="tabpanel" [attr.aria-labelledby]="'tab-' + tab()">
                   @switch (tab()) {
-                    @case ('model') { <app-viewer [revision]="r" /> }
+                    @case ('model') { @for (x of [r]; track x.id) { <app-viewer [revision]="x" /> } }
                     @case ('schematic') {
                       @if (image(); as src) { <div class="zoom">@if (api.demo) { <img [src]="src" alt="Schematic drawing" /> } @else { <a [href]="src" target="_blank" rel="noopener"><img [src]="src" alt="Schematic drawing, opens full size" /></a> }</div> }
                     }
@@ -103,7 +105,7 @@ const RANK: Record<Status, number> = { fail: 0, skip: 1, warn: 2, pass: 3 };
                   <div class="review"><h3>Claude's design review</h3><p>{{ v.summary }}</p>
                     <ul>@for (f of v.findings; track $index) { <li><strong>{{ f.title }}.</strong> {{ f.detail }}</li> }</ul>
                     <p class="hint">Advice only. It does not change any check result. Effort: {{ v.effort }}, because {{ v.effort_reason }}.</p></div>
-                } @else if (session.canEdit() && session.me()?.ai) {
+                } @else if (!example() && session.canEdit() && session.me()?.ai) {
                   <div class="review"><button type="button" (click)="ask()" [disabled]="busy()">{{ busy() ? 'Reviewing' : 'Ask Claude for a design review' }}</button></div>
                 }
               </section>
@@ -118,8 +120,8 @@ const RANK: Record<Status, number> = { fail: 0, skip: 1, warn: 2, pass: 3 };
                 <div class="state"><dt>Release</dt><dd>
                   @if (r.approved_at) { <span class="mark pass">Released by {{ r.approved_by }}, {{ r.approved_at | date: 'd MMM y' }}</span> }
                   @else if (r.verdict === 'fail') { <span class="mark fail">Blocked by failed checks</span> }
-                  @else if (session.canEdit() && session.approved() && !api.demo) { <button type="button" (click)="releasing.set(true)">Release revision</button> }
-                  @else { <span class="mark">Draft, not released</span> }
+                  @else if (!example() && session.canEdit() && session.approved() && !api.demo) { <button type="button" (click)="releasing.set(true)">Release revision</button> }
+                  @else { <span class="mark">{{ example() ? 'Example, not reviewed by an engineer' : 'Draft, not released' }}</span> }
                 </dd></div>
               </dl>
             </div>
@@ -141,6 +143,7 @@ const RANK: Record<Status, number> = { fail: 0, skip: 1, warn: 2, pass: 3 };
   styles: `
     .frame { width: min(100% - 2 * var(--gutter), 1640px); padding: 24px 0 48px; margin: 0 auto; }
     .heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 16px; } .act { margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px; }
+    .brief { max-width: 90ch; margin: -4px 0 18px; color: var(--muted); } .brief strong { color: var(--ink); }
     .pick { display: flex; align-items: center; gap: 8px; font-weight: 400; } .pick select { width: auto; } @media (max-width: 640px) { .act { margin-left: 0; } }
     .progress { padding: 28px; } .progress ol { list-style: none; display: flex; flex-wrap: wrap; gap: 0; padding: 0; margin: 22px 0; }
     .progress li { flex: 1 1 110px; padding-top: 14px; border-top: 4px solid var(--line); color: var(--muted); }
@@ -177,6 +180,7 @@ const RANK: Record<Status, number> = { fail: 0, skip: 1, warn: 2, pass: 3 };
 })
 export class DesignPage {
   readonly id = input.required<string>();
+  protected readonly example = computed(() => this.id().startsWith(EXAMPLE));
   protected readonly project = signal<Project | null>(null);
   protected readonly revision = signal<Revision | null>(null);
   protected readonly files = signal<PackageFile[]>([]);
@@ -228,6 +232,7 @@ export class DesignPage {
 
   private async load(id: string): Promise<void> {
     try {
+      void this.session.load().catch(() => undefined);
       const p = await this.api.project(id);
       this.project.set(p);
       if (p.revisions.length) await this.select(p.revisions[0].id);
@@ -239,6 +244,13 @@ export class DesignPage {
     clearTimeout(this.timer);
     try {
       const r = await this.api.revision(id);
+      if (id !== this.revision()?.id) {
+        this.files.set([]);
+        this.parts.set([]);
+        this.source.set('');
+        this.content.set('');
+        this.releasing.set(false);
+      }
       if (r.state === 'done') this.files.set(await this.api.files(id));
       this.revision.set(r);
       if (r.state === 'queued' || r.state === 'running') this.timer = window.setTimeout(() => void this.select(id), 2500);
