@@ -7,6 +7,7 @@ its simulated model and its rules, so everything offered is something tested.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from ..spec import SensorKind
@@ -102,7 +103,33 @@ class Regulator:
 AP2112K = Regulator("AP2112K-3.3", 6.0, 600, 0.4, 55, 187, 0, 125)
 R78E33 = Regulator("R-78E3.3-0.5", 28, 500, 3.7, 1000, 0, 0.80, 85)
 
-MCP73831_THETA_JA = 230.0
+
+@dataclass(frozen=True)
+class Charger:
+    """Linear charger that watches a 10k NTC on the cell and charges only inside its temperature window."""
+
+    name: str
+    theta_ja: float
+    iset_a_ohm: tuple[float, float, float]  # charge current times programming resistor: min, typical, max
+    ts_bias_a: tuple[float, float, float]
+    ts_hot_v: tuple[float, float, float]  # below this it stops
+    ts_cold_v: tuple[float, float, float]  # above this it stops
+    ts_pulldown_max: float  # with more than this the pin floats up when the sensor is missing, and charging goes on unwatched
+
+
+# BQ21040 data sheet, SLUSCE2D: pin functions, thermal information and electrical characteristics
+BQ21040 = Charger(
+    "BQ21040", 130.8, (490, 540, 590), (48e-6, 50e-6, 53e-6), (0.260, 0.275, 0.290), (1.220, 1.250, 1.280), 258e3,
+)  # fmt: skip
+NTC_OHMS, NTC_BETA = 10_000.0, 3435.0  # Semitec 103AT-2, the sensor this charger is made for
+CELL_CHARGE_MAX_C, CELL_USE_MAX_C = 45.0, 60.0
+
+
+def ntc_celsius(ohms: float) -> float:
+    """Temperature at which the cell sensor has this resistance."""
+    return 1 / (1 / 298.15 + math.log(ohms / NTC_OHMS) / NTC_BETA) - 273.15
+
+
 AO3400A_RDS_ON_2V5 = 0.048
 AO3400A_VDS_MAX = 30.0
 SOT23_THETA_JA = 125.0

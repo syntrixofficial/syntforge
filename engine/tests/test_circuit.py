@@ -5,7 +5,7 @@ import itertools
 import pytest
 from pydantic import ValidationError
 
-from syntforge.circuit.catalog import E24, e24_at_least
+from syntforge.circuit.catalog import E24, e24_at_least, ntc_celsius
 from syntforge.circuit.ir import Circuit, SynthesisError
 from syntforge.circuit.rules import battery_days, check_circuit, fuse_hold_ma
 from syntforge.circuit.schematic import SchematicWriter
@@ -80,7 +80,8 @@ def _value(circuit: Circuit, nets: set[str], value: str) -> None:
         ("adc-aux", {"AIN_AUX", "ADC_AUX"}, "1k"),
         ("i2c-rise", {"+3V3", "I2C_SDA"}, "47k"),
         ("i2c-sink", {"+3V3", "I2C_SDA"}, "470R"),
-        ("charge-rate", {"CHG_PROG", "GND"}, "1k"),
+        ("charge-rate", {"CHG_PROG", "GND"}, "470R"),
+        ("charge-ambient", {"CHG_TEMP", "GND"}, "1M"),  # would let it charge with the sensor unplugged
         ("usb-cc", {"CC1", "GND"}, "56k"),
     ],
 )
@@ -89,6 +90,26 @@ def test_rules_catch_a_wrong_component_value(full: DeviceSpec, check: str, nets:
     assert rules(circuit, full)[check] is Status.PASS
     _value(circuit, nets, value)
     assert rules(circuit, full)[check] is Status.FAIL
+
+
+def test_charging_depends_on_the_cell_sensor(full: DeviceSpec) -> None:
+    """The data sheet's worst case has to stop below 45 C, and nothing may charge unwatched."""
+    assert ntc_celsius(10_000) == pytest.approx(25)
+    assert ntc_celsius(5_000) > 40 > ntc_celsius(7_000)  # warmer means less resistance
+    hot = full.model_copy(update={"ambient_max_c": 40})
+    r = Report()
+    check_circuit(synthesize(hot), hot, r)
+    check = next(c for c in r.checks if c.id == "charge-ambient")
+    assert check.status is Status.PASS and "waits until the cell has cooled" in check.detail
+    for part in ("J", "R"):  # a two-pin plug, or no resistor
+        circuit = synthesize(hot)
+        circuit.components = [c for c in circuit.components if not (c.ref.startswith(part) and "CHG_TEMP" in c.pins.values())]
+        assert rules(circuit, hot)["charge-ambient"] is Status.FAIL
+
+
+def test_a_cell_is_not_offered_for_very_hot_places(full: DeviceSpec) -> None:
+    hot = full.model_copy(update={"ambient_max_c": 60})
+    assert rules(synthesize(hot), hot)["cell-ambient"] is Status.WARN
 
 
 def test_rules_catch_a_missing_strap(full: DeviceSpec) -> None:

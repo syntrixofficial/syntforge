@@ -8,7 +8,7 @@ database constraint.
 | Area | Checks | Judge |
 |---|---|---|
 | Circuit | ERC; drawing read back and compared net by net | KiCad 9 |
-| Circuit | Supply margin, junction temperatures, USB-C sink resistors and power budget, charge rate, battery cut-off and life, I2C rise time and addresses, analog range, output voltage and heat, boot pins | Rules that recompute behaviour from component values |
+| Circuit | Supply margin, junction temperatures, USB-C sink resistors and power budget, charge rate, charging temperature window, battery cut-off and life, I2C rise time and addresses, analog range, output voltage and heat, boot pins | Rules that recompute behaviour from component values |
 | Board | DRC, unrouted connections, schematic parity, component heights against 3D models | KiCad 9 |
 | Board | Track widths for current (IPC-2221), climate sensors kept away from heat | Rules on the routed board |
 | Case | Closed single solids, no collisions between lid, base, board, battery and every component | OpenSCAD, Manifold |
@@ -40,7 +40,7 @@ case corners that touched the board, and a USB opening that clipped the plug.
 
 ## Before anyone relies on it
 
-1. Build all three examples. Measure rails, sleep current, charge current, regulator temperature and sensor accuracy.
+1. Build all three examples. Measure rails, sleep current, charge current and its temperature cut-off, regulator temperature and sensor accuracy.
 2. Print each case on two different machines per process. Replace the tolerance figures in `enclosure/design.py` with measured ones.
 3. Have a second engineer compare `circuit/catalog.py` with the datasheets.
 4. Run the ESP32 firmware for a week on a real network, with the broker and access point interrupted.

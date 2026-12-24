@@ -17,12 +17,15 @@ from .catalog import (
     AO3400A_VDS_MAX,
     AP2112K,
     ATMEGA328P,
+    BQ21040,
+    CELL_CHARGE_MAX_C,
+    CELL_USE_MAX_C,
     ESP32_C3,
     FUSE_HOLD_MA,
-    MCP73831_THETA_JA,
     R78E33,
     SENSORS,
     SOT23_THETA_JA,
+    ntc_celsius,
 )  # fmt: skip
 from .ir import Circuit, Component
 from .synth import I2C_RISE_LIMIT_NS, i2c_capacitance_pf, i2c_rise_ns
@@ -31,6 +34,7 @@ E_ = Domain.ELECTRICAL
 CASE_RISE_C = 10.0  # assumed air temperature rise inside a small closed case
 WIFI_WINDOW_S = 4.0  # typical association, DHCP and MQTT publish time
 MIN_LIPO_V = 3.0
+NTC_ERROR_C = 0.6  # 1 % resistance and 1 % B value of the cell sensor, at 45 C
 BATTERY_USABLE = 0.85  # ageing and temperature allowance
 
 
@@ -182,23 +186,48 @@ def _load_wiring(circuit: Circuit, spec: DeviceSpec, r: Report) -> None:
           measured=f"{len(shared)} shared", limit="0")  # fmt: skip
 
 
+def _charge_window(circuit: Circuit, air: float, r: Report) -> None:
+    """Recomputes from the parts at which cell temperature the charger stops, with every tolerance at its worst."""
+    title, limit = "Charging stops before the cell is too hot", f"{CELL_CHARGE_MAX_C:.0f} C"
+    pulldown = between(circuit, "R", "CHG_TEMP", "GND")
+    wired = any("battery" in c.tags and "CHG_TEMP" in c.pins.values() for c in circuit.components)
+    if not wired or not pulldown or ohms(pulldown[0].value) > BQ21040.ts_pulldown_max:
+        r.add(E_, "charge-ambient", title, Status.FAIL,
+              "The charger cannot tell the cell temperature, or would go on charging without its sensor.", measured="not watched", limit=limit)  # fmt: skip
+        return
+    parallel = ohms(pulldown[0].value)
+
+    def trip(volts: float, amps: float) -> float:
+        total = volts / amps
+        return ntc_celsius(1 / (1 / total - 1 / parallel)) if total < parallel else -99.0
+
+    low, usual, high = 0, 1, 2
+    stop = trip(BQ21040.ts_hot_v[usual], BQ21040.ts_bias_a[usual])
+    latest = trip(BQ21040.ts_hot_v[low], BQ21040.ts_bias_a[high]) + NTC_ERROR_C
+    cold = trip(BQ21040.ts_cold_v[usual], BQ21040.ts_bias_a[usual])
+    pause = " In the hottest part of the range charging waits until the cell has cooled down." if air > stop else ""
+    r.add(E_, "charge-ambient", title, latest <= CELL_CHARGE_MAX_C,
+          f"A sensor on the cell stops the charger at about {stop:.0f} C, by {latest:.1f} C with every tolerance at its worst, and below "
+          f"about {cold:.0f} C. Without the sensor it does not charge.{pause}", measured=f"{latest:.1f} C at the latest", limit=limit)  # fmt: skip
+
+
 def _battery(circuit: Circuit, spec: DeviceSpec, r: Report) -> None:
     assert spec.battery_mah
     prog = ohms(between(circuit, "R", "CHG_PROG", "GND")[0].value)
-    charge = 1e6 / prog
-    rate = charge / spec.battery_mah
+    charge, most = (k / prog * 1000 for k in BQ21040.iset_a_ohm[1:])
+    rate = most / spec.battery_mah
     r.add(E_, "charge-rate", "Charge current suits the cell", rate <= 0.5,
-          f"{prog / 1000:g}k programs {charge:.0f} mA into {spec.battery_mah} mAh. A full charge takes about "
-          f"{1.2 / rate:.0f} hours.", measured=f"{rate:.2f} C", limit="0.5 C")  # fmt: skip
-    tj = spec.ambient_max_c + CASE_RISE_C + (5.25 - 3.7) * charge / 1000 * MCP73831_THETA_JA
+          f"{prog / 1000:g}k programs {charge:.0f} mA, at most {most:.0f} mA, into {spec.battery_mah} mAh. A full charge takes about "
+          f"{1.2 * spec.battery_mah / charge:.0f} hours.", measured=f"{rate:.2f} C", limit="0.5 C")  # fmt: skip
+    air = spec.ambient_max_c + CASE_RISE_C
+    tj = air + (5.25 - 3.7) * most / 1000 * BQ21040.theta_ja
     r.add(E_, "charge-thermal", "Charger junction temperature", tj <= 125,
-          "At mid-charge cell voltage, 230 C/W package. The part also folds back on its own if it gets too hot.",
+          f"At mid-charge cell voltage, {BQ21040.theta_ja:.0f} C/W package. The part also folds back on its own if it gets too hot.",
           measured=f"{tj:.0f} C", limit="125 C")  # fmt: skip
-    hot = spec.ambient_max_c + CASE_RISE_C > 45
-    r.add(E_, "charge-ambient", "Cell temperature while charging", Status.WARN if hot else Status.PASS,
-          "Common Li-Po cells must not be charged above 45 C. The charger has no cell temperature input, so do not charge at the "
-          "hot end of the range." if hot else "Case air stays within the usual 45 C charging limit.",
-          measured=f"{spec.ambient_max_c + CASE_RISE_C:.0f} C", limit="45 C")  # fmt: skip
+    _charge_window(circuit, air, r)
+    r.add(E_, "cell-ambient", "Cell temperature in use", Status.PASS if air <= CELL_USE_MAX_C else Status.WARN,
+          "Warmest air in the case. Common Li-Po cells may power a device up to 60 C.", measured=f"{air:.0f} C",
+          limit=f"{CELL_USE_MAX_C:.0f} C")  # fmt: skip
     peak = load_current_ma(spec)[1]
     drop = AP2112K.dropout_v * peak / AP2112K.iout_max_ma + 0.15 * peak / 1000
     cutoff = 3.3 * 0.97 + drop if spec.resolved_mcu is Mcu.ESP32_C3 else MIN_LIPO_V + 0.05
