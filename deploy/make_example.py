@@ -40,8 +40,16 @@ def main(source: Path, out: Path) -> None:
     (out / "package.zip").write_bytes(package)
     report = {"verdict": result.verdict, "summary": result.summary, "timings_s": result.timings,
               "checks": [c.model_dump(mode="json") for c in result.report.checks]}  # fmt: skip
-    data = {"brief": given["brief"], "spec": spec.model_dump(mode="json"), "report": report, "review": given.get("review"), "date": date}
-    (out / "example.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+    data = {
+        "brief": given["brief"],
+        "spec": spec.model_dump(mode="json"),
+        "report": report,
+        "review": given.get("review"),
+        "date": date,
+    }
+    (out / "example.json").write_text(
+        json.dumps(data, indent=1, ensure_ascii=False) + "\n"
+    )
     print(spec.slug, result.verdict, result.summary, len(package) // 1024, "KB")
 
 
